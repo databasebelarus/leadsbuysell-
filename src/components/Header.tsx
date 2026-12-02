@@ -1,0 +1,206 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { SessionUser } from "@/lib/types";
+
+export function Header() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const menuOpen = menuPath === pathname;
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("leadsbuysell-theme");
+    if (savedTheme === "light" || savedTheme === "dark") {
+      document.documentElement.dataset.theme = savedTheme;
+    }
+
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((data) => setUser(data.user ?? null))
+      .catch(() => setUser(null));
+  }, [pathname]);
+
+  function toggleTheme() {
+    const nextTheme =
+      document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = nextTheme;
+    localStorage.setItem("leadsbuysell-theme", nextTheme);
+  }
+
+  async function logout() {
+    setMenuPath(null);
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    router.push("/");
+    router.refresh();
+  }
+
+  const links = [
+    { href: "/", label: "Каталог" },
+    ...(user
+      ? [
+          { href: "/dashboard", label: "Кабинет объявлений" },
+          { href: "/profile", label: "Профиль" },
+        ]
+      : []),
+    ...(user?.role === "admin" ? [{ href: "/admin", label: "Админка" }] : []),
+  ];
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--header-bg)] backdrop-blur">
+      <div className="container flex min-h-16 items-center justify-between gap-3 py-2">
+        <Link href="/" className="flex items-center gap-2">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand)] text-sm font-bold text-[var(--brand-contrast)]">
+            LBS
+          </span>
+          <span className="font-[family-name:var(--font-fraunces)] text-lg font-semibold tracking-tight">
+            LeadBuySell
+          </span>
+        </Link>
+
+        <nav className="hidden items-center gap-1 md:flex">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`rounded-xl px-3 py-2 text-sm font-semibold ${
+                pathname === link.href
+                  ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+                  : "text-[var(--muted)] hover:bg-[var(--hover-bg)]"
+              }`}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="hidden items-center gap-2 md:flex">
+          {user ? (
+            <>
+              <span className="max-w-[160px] truncate text-sm text-[var(--muted)]">
+                {user.name}
+              </span>
+              <button type="button" className="btn btn-secondary" onClick={logout}>
+                Выйти
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="btn btn-secondary"
+              >
+                Войти
+              </Link>
+              <Link href="/register" className="btn btn-primary">
+                Регистрация
+              </Link>
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary flex h-11 shrink-0 items-center gap-2 px-3"
+          aria-label="Переключить светлую или тёмную тему"
+          title="Переключить тему"
+          onClick={toggleTheme}
+        >
+          <svg
+            aria-hidden="true"
+            className="h-5 w-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
+          </svg>
+          <span className="sr-only">Тема</span>
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary flex h-11 w-11 items-center justify-center p-0 md:hidden"
+          aria-label={menuOpen ? "Закрыть навигацию" : "Открыть навигацию"}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-navigation"
+          onClick={() => setMenuPath(menuOpen ? null : pathname)}
+        >
+          <svg
+            aria-hidden="true"
+            className="h-5 w-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            {menuOpen ? (
+              <path d="M6 6l12 12M18 6L6 18" />
+            ) : (
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            )}
+          </svg>
+        </button>
+      </div>
+
+      {menuOpen && (
+        <div
+          id="mobile-navigation"
+          className="border-t border-[var(--line)] bg-[var(--bg-elevated)] md:hidden"
+        >
+          <nav
+            aria-label="Основная навигация"
+            className="container flex flex-col gap-1 py-3"
+          >
+            {links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`rounded-xl px-3 py-3 text-sm font-semibold ${
+                  pathname === link.href
+                    ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+                    : "text-[var(--muted)] hover:bg-[var(--hover-bg)]"
+                }`}
+                onClick={() => setMenuPath(null)}
+              >
+                {link.label}
+              </Link>
+            ))}
+            {user ? (
+              <button
+                type="button"
+                className="btn btn-secondary mt-2"
+                onClick={logout}
+              >
+                Выйти ({user.name})
+              </button>
+            ) : (
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Link
+                  href="/login"
+                  className="btn btn-secondary"
+                  onClick={() => setMenuPath(null)}
+                >
+                  Войти
+                </Link>
+                <Link
+                  href="/register"
+                  className="btn btn-primary"
+                  onClick={() => setMenuPath(null)}
+                >
+                  Регистрация
+                </Link>
+              </div>
+            )}
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+}

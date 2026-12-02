@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum ListingType {
+  buy
+  sell
+}
+
+enum ModerationStatus {
+  pending
+  approved
+  rejected
+}
+
+enum Sentiment {
+  positive
+  negative
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  email        String     @unique @db.VarChar(255)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  name         String     @db.VarChar(100)
+  role         Role       @default(user)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  listings     Listing[]
+  reactionsAuthored Reaction[] @relation("ReactionAuthor")
+  reactionsReceived Reaction[] @relation("ReactionTarget")
+
+  @@map("users")
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(120)
+  slug      String    @unique @db.VarChar(140)
+  createdAt DateTime  @default(now()) @map("created_at")
+  listings  Listing[]
+
+  @@map("categories")
+}
+
+model Listing {
+  id               Int              @id @default(autoincrement())
+  userId           Int              @map("user_id")
+  categoryId       Int              @map("category_id")
+  type             ListingType
+  title            String           @db.VarChar(255)
+  description      String           @db.Text
+  locations        Json
+  contactTelegram  String?          @map("contact_telegram") @db.VarChar(100)
+  contactPhone     String?          @map("contact_phone") @db.VarChar(50)
+  contactViber     String?          @map("contact_viber") @db.VarChar(50)
+  contactWhatsapp  String?          @map("contact_whatsapp") @db.VarChar(50)
+  status           ModerationStatus @default(pending)
+  rejectionReason  String?          @map("rejection_reason") @db.VarChar(255)
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category         Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  reactions        Reaction[]
+
+  @@index([status, createdAt, id])
+  @@index([type, status])
+  @@index([categoryId])
+  @@index([userId])
+  @@map("listings")
+}
+
+model Reaction {
+  id              Int              @id @default(autoincrement())
+  authorId        Int              @map("author_id")
+  targetUserId    Int              @map("target_user_id")
+  listingId       Int?             @map("listing_id")
+  sentiment       Sentiment
+  comment         String           @db.Text
+  status          ModerationStatus @default(pending)
+  rejectionReason String?          @map("rejection_reason") @db.VarChar(255)
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  author          User             @relation("ReactionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  targetUser      User             @relation("ReactionTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  listing         Listing?         @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([targetUserId, status])
+  @@index([authorId])
+  @@map("reactions")
+}

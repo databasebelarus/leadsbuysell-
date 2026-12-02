@@ -1,0 +1,63 @@
+import { z } from "zod";
+
+export const registerSchema = z.object({
+  name: z.string().trim().min(2, "Имя слишком короткое").max(100),
+  email: z.string().trim().email("Некорректный email").max(255),
+  password: z.string().min(6, "Минимум 6 символов").max(100),
+});
+
+export const loginSchema = z.object({
+  email: z.string().trim().email("Некорректный email"),
+  password: z.string().min(1, "Введите пароль"),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Введите текущий пароль").max(100),
+  newPassword: z.string().min(6, "Минимум 6 символов").max(100),
+});
+
+export const listingSchema = z
+  .object({
+    type: z.enum(["buy", "sell"]),
+    categoryId: z.coerce.number().int().positive(),
+    title: z.string().trim().min(5, "Минимум 5 символов").max(255),
+    description: z.string().trim().min(20, "Минимум 20 символов"),
+    locations: z
+      .array(z.string().trim().min(1))
+      .min(1, "Выберите хотя бы одну геопозицию"),
+    contactTelegram: z.string().trim().max(100).optional().nullable(),
+    contactPhone: z.string().trim().max(50).optional().nullable(),
+    contactViber: z.string().trim().max(50).optional().nullable(),
+    contactWhatsapp: z.string().trim().max(50).optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    const hasContact = [
+      data.contactTelegram,
+      data.contactPhone,
+      data.contactViber,
+      data.contactWhatsapp,
+    ].some((v) => v && v.trim().length > 0);
+    if (!hasContact) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Укажите хотя бы один контакт",
+        path: ["contactTelegram"],
+      });
+    }
+  });
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(2).max(120),
+});
+
+export const reactionSchema = z.object({
+  targetUserId: z.coerce.number().int().positive(),
+  listingId: z.coerce.number().int().positive().optional().nullable(),
+  sentiment: z.enum(["positive", "negative"]),
+  comment: z.string().trim().min(10, "Минимум 10 символов").max(2000),
+});
+
+export const moderationSchema = z.object({
+  status: z.enum(["approved", "rejected"]),
+  rejectionReason: z.string().trim().max(255).optional().nullable(),
+});
