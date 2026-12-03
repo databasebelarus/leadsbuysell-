@@ -18,6 +18,7 @@ export type Listing = {
   contactViber: string | null;
   contactWhatsapp: string | null;
   status: "pending" | "approved" | "rejected";
+  isPaidPlacement: boolean;
   rejectionReason: string | null;
   createdAt: string;
   updatedAt: string;

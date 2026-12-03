@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { containsLink } from "./links";
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2, "Имя слишком короткое").max(100),
@@ -21,7 +22,14 @@ export const listingSchema = z
     type: z.enum(["buy", "sell"]),
     categoryId: z.coerce.number().int().positive(),
     title: z.string().trim().min(5, "Минимум 5 символов").max(255),
-    description: z.string().trim().min(20, "Минимум 20 символов"),
+    description: z
+      .string()
+      .trim()
+      .min(20, "Минимум 20 символов")
+      .refine(
+        (value) => !containsLink(value),
+        "Ссылки в тексте объявления запрещены. Используйте поля контактов.",
+      ),
     locations: z
       .array(z.string().trim().min(1))
       .min(1, "Выберите хотя бы одну геопозицию"),

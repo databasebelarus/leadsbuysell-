@@ -84,7 +84,7 @@ export function ContactButtons({ telegram, phone, viber, whatsapp }: Props) {
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="flex flex-wrap gap-2">
         {items.map((item) => (
           <button
             key={item.key}

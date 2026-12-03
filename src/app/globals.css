@@ -28,6 +28,8 @@
   --ok-soft: #dcfce7;
   --warn: #a16207;
   --warn-soft: #fef3c7;
+  --paid-ad-border: #c2410c;
+  --paid-ad-border-hover: #9a3412;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
   --shadow: 0 10px 30px rgba(20, 32, 27, 0.06);
@@ -62,6 +64,8 @@
   --ok-soft: #12361f;
   --warn: #fde047;
   --warn-soft: #473807;
+  --paid-ad-border: #fbbf24;
+  --paid-ad-border-hover: #fde68a;
   --danger: #fca5a5;
   --danger-soft: #451b1b;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
@@ -133,6 +137,12 @@ textarea {
   transform: translateY(1px);
 }
 
+.btn-sm {
+  min-height: 34px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.8rem;
+}
+
 .btn-primary {
   background: var(--brand);
   color: var(--brand-contrast);
@@ -179,8 +189,11 @@ textarea {
 }
 
 .contact-button {
-  width: 100%;
-  justify-content: space-between;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0.35rem 0.75rem;
+  justify-content: flex-start;
   text-align: left;
 }
 
@@ -277,6 +290,14 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: var(--shadow);
+}
+
+.paid-placement-card {
+  border: 2px solid var(--paid-ad-border);
+}
+
+.paid-placement-card:hover {
+  border-color: var(--paid-ad-border-hover);
 }
 
 .skeleton {

@@ -68,6 +68,7 @@ type ListFilters = {
   locations?: string[];
   q?: string;
   status?: "pending" | "approved" | "rejected";
+  isPaidPlacement?: boolean;
   userId?: number;
   limit?: number;
   offset?: number;
@@ -79,6 +80,9 @@ export async function queryListings(filters: ListFilters) {
 
   const where: Prisma.ListingWhereInput = {};
   if (filters.status) where.status = filters.status;
+  if (filters.isPaidPlacement !== undefined) {
+    where.isPaidPlacement = filters.isPaidPlacement;
+  }
   if (filters.type) where.type = filters.type;
   if (filters.categoryId) where.categoryId = filters.categoryId;
   if (filters.userId) where.userId = filters.userId;

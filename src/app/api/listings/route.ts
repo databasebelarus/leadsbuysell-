@@ -22,6 +22,7 @@ export async function GET(request: Request) {
     | "approved"
     | "rejected"
     | null;
+  const isPaidPlacementParam = searchParams.get("is_paid_placement");
 
   let userId: number | undefined;
   if (mine) {
@@ -36,6 +37,12 @@ export async function GET(request: Request) {
     locations,
     q,
     status: mine ? status ?? undefined : "approved",
+    isPaidPlacement:
+      isPaidPlacementParam === "true"
+        ? true
+        : isPaidPlacementParam === "false"
+          ? false
+          : undefined,
     userId,
     limit: Number.isFinite(limit) ? limit : 12,
     offset: Number.isFinite(offset) ? offset : 0,

@@ -11,6 +11,7 @@ function buildQuery(filters: CatalogFilterState, offset: number) {
   const params = new URLSearchParams();
   params.set("limit", String(PAGE_SIZE));
   params.set("offset", String(offset));
+  params.set("is_paid_placement", "false");
   if (filters.type) params.set("type", filters.type);
   if (filters.categoryId) params.set("category_id", filters.categoryId);
   if (filters.q.trim()) params.set("q", filters.q.trim());
@@ -18,7 +19,13 @@ function buildQuery(filters: CatalogFilterState, offset: number) {
   return params.toString();
 }
 
-export function ListingFeed({ categories }: { categories: Category[] }) {
+export function ListingFeed({
+  categories,
+  isAdmin = false,
+}: {
+  categories: Category[];
+  isAdmin?: boolean;
+}) {
   const [filters, setFilters] = useState<CatalogFilterState>({
     type: "",
     categoryId: "",
@@ -77,6 +84,18 @@ export function ListingFeed({ categories }: { categories: Category[] }) {
     [],
   );
 
+  const refreshFeed = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    requestSequenceRef.current += 1;
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = null;
+    loadingRef.current = false;
+    setItems([]);
+    setOffset(0);
+    setHasMore(true);
+    void load(0, true, filters);
+  }, [filters, load]);
+
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
@@ -126,7 +145,12 @@ export function ListingFeed({ categories }: { categories: Category[] }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         {items.map((listing) => (
-          <ListingCard key={listing.id} listing={listing} />
+          <ListingCard
+            key={listing.id}
+            listing={listing}
+            isAdmin={isAdmin}
+            onAdminAction={refreshFeed}
+          />
         ))}
       </div>
 

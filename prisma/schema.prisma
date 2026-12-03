@@ -65,6 +65,7 @@ model Listing {
   contactViber     String?          @map("contact_viber") @db.VarChar(50)
   contactWhatsapp  String?          @map("contact_whatsapp") @db.VarChar(50)
   status           ModerationStatus @default(pending)
+  isPaidPlacement  Boolean          @default(false) @map("is_paid_placement")
   rejectionReason  String?          @map("rejection_reason") @db.VarChar(255)
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
@@ -73,6 +74,7 @@ model Listing {
   reactions        Reaction[]
 
   @@index([status, createdAt, id])
+  @@index([status, isPaidPlacement, createdAt])
   @@index([type, status])
   @@index([categoryId])
   @@index([userId])

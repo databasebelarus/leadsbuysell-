@@ -1,7 +1,17 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { createToken, getSession, setAuthCookie } from "@/lib/auth";
 
 export async function GET() {
   const user = await getSession();
-  return NextResponse.json({ user });
+  const response = NextResponse.json(
+    { user },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+
+  if (user) {
+    const token = await createToken(user);
+    setAuthCookie(response, token);
+  }
+
+  return response;
 }

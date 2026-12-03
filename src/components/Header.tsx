@@ -58,7 +58,7 @@ export function Header() {
             LBS
           </span>
           <span className="font-[family-name:var(--font-fraunces)] text-lg font-semibold tracking-tight">
-            LeadBuySell
+            LeadsBuySell
           </span>
         </Link>
 

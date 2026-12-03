@@ -28,7 +28,18 @@ export function LocationPicker({ value, onChange }: Props) {
   }
 
   return (
-    <div className="space-y-3">
+    <div
+      className="space-y-3"
+      onBlur={(event) => {
+        const nextTarget = event.relatedTarget;
+        if (
+          !(nextTarget instanceof Node) ||
+          !event.currentTarget.contains(nextTarget)
+        ) {
+          setOpen(false);
+        }
+      }}
+    >
       <button
         type="button"
         className="btn btn-secondary flex w-full items-center justify-between text-left"

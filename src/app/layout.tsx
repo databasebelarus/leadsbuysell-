@@ -15,7 +15,7 @@ const display = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  title: "LeadBuySell — маркетплейс лидов",
+  title: "LeadsBuySell — маркетплейс лидов",
   description:
     "Покупка и продажа лидов: объявления «Куплю» и «Продам», геофильтры, реакции и модерация.",
 };
@@ -37,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <main className="flex-1 py-6">{children}</main>
         <footer className="border-t border-[var(--line)] py-5 text-center text-sm text-[var(--muted)]">
-          LeadBuySell · маркетплейс спроса и предложения лидов
+          LeadsBuySell · маркетплейс спроса и предложения лидов
         </footer>
       </body>
     </html>

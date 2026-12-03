@@ -31,6 +31,7 @@ export default function AdminPage() {
   const [categoryName, setCategoryName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [updatingPlacementId, setUpdatingPlacementId] = useState<number | null>(null);
 
   const reload = useCallback(async () => {
     const me = await fetch("/api/auth/me").then((r) => r.json());
@@ -80,6 +81,32 @@ export default function AdminPage() {
     if (!confirm("Удалить объявление?")) return;
     await fetch(`/api/admin/listings/${id}`, { method: "DELETE" });
     await reload();
+  }
+
+  async function setPaidPlacement(id: number, isPaidPlacement: boolean) {
+    setError("");
+    setUpdatingPlacementId(id);
+    try {
+      const res = await fetch(`/api/admin/listings/${id}/paid-placement`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPaidPlacement }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Не удалось изменить рекламное размещение");
+        return;
+      }
+      await reload();
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Не удалось изменить рекламное размещение",
+      );
+    } finally {
+      setUpdatingPlacementId(null);
+    }
   }
 
   async function unpublish(id: number) {
@@ -241,6 +268,13 @@ export default function AdminPage() {
                   : () => void moderateListing(listing.id, "rejected")
               }
               rejectLabel={listing.status === "approved" ? "Снять с публикации" : "Отклонить"}
+              isPaidPlacement={listing.isPaidPlacement}
+              isUpdatingPlacement={updatingPlacementId === listing.id}
+              onTogglePaidPlacement={
+                listing.status === "approved"
+                  ? () => void setPaidPlacement(listing.id, !listing.isPaidPlacement)
+                  : undefined
+              }
               onDelete={() => void deleteListing(listing.id)}
             />
           ))}
@@ -359,6 +393,9 @@ function AdminListingCard({
   onApprove,
   onReject,
   onDelete,
+  isPaidPlacement,
+  isUpdatingPlacement,
+  onTogglePaidPlacement,
   rejectLabel = "Отклонить",
 }: {
   listing: Listing;
@@ -366,6 +403,9 @@ function AdminListingCard({
   onApprove?: () => void;
   onReject?: () => void;
   onDelete: () => void;
+  isPaidPlacement?: boolean;
+  isUpdatingPlacement?: boolean;
+  onTogglePaidPlacement?: () => void;
   rejectLabel?: string;
 }) {
   return (
@@ -374,6 +414,9 @@ function AdminListingCard({
         <TypeBadge type={listing.type} />
         <span className="chip">{listing.category.name}</span>
         {showStatus && <StatusBadge status={listing.status} />}
+        {isPaidPlacement && (
+          <span className="chip text-[var(--brand)]">В рекламном блоке</span>
+        )}
       </div>
       <h3 className="text-lg font-semibold">{listing.title}</h3>
       <p className="text-sm leading-relaxed text-[var(--muted)]">{listing.description}</p>
@@ -400,6 +443,20 @@ function AdminListingCard({
         {onReject && (
           <button type="button" className="btn btn-secondary" onClick={onReject}>
             {rejectLabel}
+          </button>
+        )}
+        {onTogglePaidPlacement && (
+          <button
+            type="button"
+            className={`btn ${isPaidPlacement ? "btn-secondary" : "btn-primary"}`}
+            onClick={onTogglePaidPlacement}
+            disabled={isUpdatingPlacement}
+          >
+            {isUpdatingPlacement
+              ? "Сохраняем…"
+              : isPaidPlacement
+                ? "Снять из рекламного блока"
+                : "Разместить в рекламном блоке"}
           </button>
         )}
         <button type="button" className="btn btn-danger" onClick={onDelete}>

@@ -1,0 +1,95 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+type Action = "unpublish" | "delete";
+
+export function AdminListingControls({
+  listingId,
+  onChanged,
+}: {
+  listingId: number;
+  onChanged?: () => void;
+}) {
+  const router = useRouter();
+  const [busyAction, setBusyAction] = useState<Action | null>(null);
+  const [error, setError] = useState("");
+
+  async function performAction(
+    action: Action,
+    request: () => Promise<Response>,
+    fallbackError: string,
+  ) {
+    setError("");
+    setBusyAction(action);
+    try {
+      const response = await request();
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || fallbackError);
+        return;
+      }
+      if (onChanged) onChanged();
+      else router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : fallbackError);
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  function unpublish() {
+    const rejectionReason = prompt("Причина снятия с публикации")?.trim();
+    if (!rejectionReason) return;
+
+    void performAction(
+      "unpublish",
+      () =>
+        fetch(`/api/admin/listings/${listingId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "rejected", rejectionReason }),
+        }),
+      "Не удалось снять объявление с публикации",
+    );
+  }
+
+  function deleteListing() {
+    if (!confirm("Удалить объявление?")) return;
+
+    void performAction(
+      "delete",
+      () => fetch(`/api/admin/listings/${listingId}`, { method: "DELETE" }),
+      "Не удалось удалить объявление",
+    );
+  }
+
+  return (
+    <div className="space-y-2 border-t border-[var(--line)] px-4 py-3">
+      {error && (
+        <p role="alert" className="text-sm text-[var(--danger)]">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-sm btn-secondary"
+          onClick={unpublish}
+          disabled={busyAction !== null}
+        >
+          {busyAction === "unpublish" ? "Снимаем…" : "Снять с публикации"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-danger"
+          onClick={deleteListing}
+          disabled={busyAction !== null}
+        >
+          {busyAction === "delete" ? "Удаляем…" : "Удалить объявление"}
+        </button>
+      </div>
+    </div>
+  );
+}

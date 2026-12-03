@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { ListingFeed } from "@/components/ListingFeed";
+import { ListingCard } from "@/components/ListingCard";
+import { getSession } from "@/lib/auth";
+import { queryListings } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 
 export default function HomePage() {
@@ -19,15 +22,27 @@ export default function HomePage() {
 
 async function HomeContent() {
   await connection();
-  const categories = await prisma.category.findMany({
-    orderBy: { name: "asc" },
-  });
+  const [categories, paidPlacementResult, session] = await Promise.all([
+    prisma.category.findMany({ orderBy: { name: "asc" } }),
+    queryListings({
+      status: "approved",
+      isPaidPlacement: true,
+      limit: 6,
+    }),
+    getSession(),
+  ]);
+  const isAdmin = session?.role === "admin";
+  const paidListings = paidPlacementResult.items.map((listing) => ({
+    ...listing,
+    createdAt: listing.createdAt.toISOString(),
+    updatedAt: listing.updatedAt.toISOString(),
+  }));
 
   return (
     <div className="container space-y-6">
       <section className="rise-in space-y-3 pt-2">
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">
-          LeadBuySell
+          LeadsBuySell
         </p>
         <h1 className="max-w-3xl font-[family-name:var(--font-fraunces)] text-4xl leading-tight sm:text-5xl">
           Куплю и продам лиды — в одном каталоге
@@ -38,7 +53,46 @@ async function HomeContent() {
         </p>
       </section>
 
-      <ListingFeed categories={categories} />
+      <section
+        aria-labelledby="paid-ads-heading"
+        className="card-surface rise-in space-y-4 p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-sm font-semibold uppercase tracking-[0.12em] text-[var(--brand)]">
+              Платное размещение
+            </p>
+            <h2
+              id="paid-ads-heading"
+              className="font-[family-name:var(--font-fraunces)] text-2xl"
+            >
+              Рекламные объявления
+            </h2>
+            <p className="max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
+              Одобренные объявления, выбранные администратором для платного
+              размещения. Оплата пока не подключена.
+            </p>
+          </div>
+          <span className="chip">Реклама</span>
+        </div>
+
+        {paidListings.length > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {paidListings.map((listing) => (
+              <ListingCard key={listing.id} listing={listing} isAdmin={isAdmin} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--hover-bg)] px-4 py-6 text-center">
+            <p className="font-semibold">Пока нет рекламных объявлений</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              Разместите одобренное объявление в рекламном блоке через админ-панель.
+            </p>
+          </div>
+        )}
+      </section>
+
+      <ListingFeed categories={categories} isAdmin={isAdmin} />
     </div>
   );
 }

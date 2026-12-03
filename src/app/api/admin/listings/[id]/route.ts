@@ -28,6 +28,7 @@ export async function PATCH(
       where: { id: listingId },
       data: {
         status: parsed.data.status,
+        ...(parsed.data.status === "rejected" ? { isPaidPlacement: false } : {}),
         rejectionReason:
           parsed.data.status === "rejected"
             ? parsed.data.rejectionReason!.trim()

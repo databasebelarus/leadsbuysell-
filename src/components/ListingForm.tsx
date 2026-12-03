@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Category, Listing } from "@/lib/types";
+import { containsLink } from "@/lib/links";
 import { LocationPicker } from "./LocationPicker";
 
 type Props = {
@@ -70,6 +71,9 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
       errors.description = "Введите текст объявления.";
     } else if (trimmedDescription.length < 20) {
       errors.description = "Описание должно содержать не менее 20 символов.";
+    } else if (containsLink(trimmedDescription)) {
+      errors.description =
+        "Ссылки в тексте объявления запрещены. Используйте поля контактов.";
     }
 
     if (!locations.length) {
@@ -228,9 +232,14 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
           placeholder="Опишите лиды, стоимость, объём и условия…"
           aria-invalid={Boolean(fieldErrors.description)}
           aria-describedby={
-            fieldErrors.description ? "description-error" : undefined
+            fieldErrors.description
+              ? "description-error description-hint"
+              : "description-hint"
           }
         />
+        <p id="description-hint" className="text-sm text-[var(--muted)]">
+          Не добавляйте ссылки в текст; для связи используйте поля контактов ниже.
+        </p>
         {fieldErrors.description && (
           <p id="description-error" className="text-sm text-[var(--danger)]">
             {fieldErrors.description}
