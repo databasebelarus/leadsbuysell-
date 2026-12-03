@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { Analytics } from "@/components/Analytics";
 import { ListingFeed } from "@/components/ListingFeed";
 import { ListingCard } from "@/components/ListingCard";
 import { getSession } from "@/lib/auth";
@@ -48,6 +49,10 @@ async function HomeContent() {
 
   return (
     <div className="container space-y-6">
+      <Analytics
+        pagePath="/"
+        pageTitle="LeadsBuySell — покупка и продажа B2B-лидов"
+      />
       <section className="rise-in space-y-3 pt-2">
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">
           LeadsBuySell
