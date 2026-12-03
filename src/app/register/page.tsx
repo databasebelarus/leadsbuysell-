@@ -24,11 +24,16 @@ export default function RegisterPage() {
     const data = await res.json();
     setLoading(false);
     if (!res.ok) {
+      if (data.emailPending) {
+        router.push(
+          `/verify-email?email=${encodeURIComponent(email)}&send=failed`,
+        );
+        return;
+      }
       setError(data.error || "Ошибка регистрации");
       return;
     }
-    router.push("/dashboard");
-    router.refresh();
+    router.push(`/verify-email?email=${encodeURIComponent(email)}`);
   }
 
   return (

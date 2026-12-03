@@ -16,11 +16,19 @@ export async function POST(request: Request) {
     return badRequest("Ошибка валидации", parsed.error.flatten());
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email: parsed.data.email },
-  });
+  const email = parsed.data.email.toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
     return unauthorized("Неверный email или пароль");
+  }
+  if (!user.emailVerifiedAt) {
+    return NextResponse.json(
+      {
+        error: "Подтвердите email по ссылке из письма.",
+        code: "EMAIL_NOT_VERIFIED",
+      },
+      { status: 403 },
+    );
   }
 
   const session = {

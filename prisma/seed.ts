@@ -70,6 +70,7 @@ async function main() {
         passwordHash: adminHash,
         name: "Администратор",
         role: "admin",
+        emailVerifiedAt: new Date(),
       },
     }));
 
@@ -84,6 +85,7 @@ async function main() {
             passwordHash: userHash,
             name: `Пользователь ${n}`,
             role: "user",
+            emailVerifiedAt: new Date(),
           },
         }))
       );

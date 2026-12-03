@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import {
-  createToken,
-  hashPassword,
-  setAuthCookie,
-  badRequest,
-} from "@/lib/auth";
+import { badRequest, hashPassword } from "@/lib/auth";
 import { registerSchema } from "@/lib/validations";
+import {
+  createEmailVerificationToken,
+  EMAIL_VERIFICATION_TOKEN_TTL_MS,
+  EmailConfigurationError,
+  type EmailConfiguration,
+  getEmailConfiguration,
+  hashEmailVerificationToken,
+  sendEmailVerification,
+} from "@/lib/email-verification";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -15,28 +19,68 @@ export async function POST(request: Request) {
     return badRequest("Ошибка валидации", parsed.error.flatten());
   }
 
-  const { name, email, password } = parsed.data;
+  const { name, password } = parsed.data;
+  const email = parsed.data.email.toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return badRequest("Email уже зарегистрирован");
   }
 
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      passwordHash: await hashPassword(password),
-    },
+  let emailConfiguration: EmailConfiguration;
+  try {
+    emailConfiguration = getEmailConfiguration();
+  } catch (error) {
+    if (error instanceof EmailConfigurationError) {
+      return NextResponse.json(
+        { error: "Отправка писем пока не настроена." },
+        { status: 503 },
+      );
+    }
+    throw error;
+  }
+
+  const token = createEmailVerificationToken();
+  const now = new Date();
+  const user = await prisma.$transaction(async (transaction) => {
+    const createdUser = await transaction.user.create({
+      data: {
+        name,
+        email,
+        passwordHash: await hashPassword(password),
+        verificationEmailSentAt: now,
+      },
+      select: { id: true },
+    });
+
+    await transaction.emailVerificationToken.create({
+      data: {
+        userId: createdUser.id,
+        tokenHash: hashEmailVerificationToken(token),
+        expiresAt: new Date(now.getTime() + EMAIL_VERIFICATION_TOKEN_TTL_MS),
+      },
+    });
+
+    return createdUser;
   });
 
-  const session = {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-  };
-  const token = await createToken(session);
-  const response = NextResponse.json({ user: session });
-  setAuthCookie(response, token);
-  return response;
+  try {
+    await sendEmailVerification(emailConfiguration, email, token);
+  } catch (error) {
+    console.error("Failed to send registration verification email", error);
+    await prisma.user.updateMany({
+      where: { id: user.id, emailVerifiedAt: null },
+      data: { verificationEmailSentAt: null },
+    });
+    return NextResponse.json(
+      {
+        error: "Аккаунт создан, но письмо не отправилось. Запросите его повторно.",
+        emailPending: true,
+      },
+      { status: 502 },
+    );
+  }
+
+  return NextResponse.json({
+    message: "Письмо отправлено. Подтвердите email, чтобы войти.",
+  });
 }

@@ -9,6 +9,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -24,6 +25,7 @@ export default function LoginPage() {
     setLoading(false);
     if (!res.ok) {
       setError(data.error || "Ошибка входа");
+      setVerificationRequired(data.code === "EMAIL_NOT_VERIFIED");
       return;
     }
     router.push(data.user?.role === "admin" ? "/admin" : "/dashboard");
@@ -60,6 +62,14 @@ export default function LoginPage() {
           <p className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
             {error}
           </p>
+        )}
+        {verificationRequired && (
+          <Link
+            href={`/verify-email?email=${encodeURIComponent(email)}`}
+            className="text-sm font-semibold text-[var(--brand)]"
+          >
+            Отправить письмо подтверждения ещё раз
+          </Link>
         )}
         <button type="submit" className="btn btn-primary w-full" disabled={loading}>
           {loading ? "Входим…" : "Войти"}

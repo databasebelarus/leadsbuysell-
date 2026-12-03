@@ -12,6 +12,14 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Введите пароль"),
 });
 
+export const resendVerificationSchema = z.object({
+  email: z.string().trim().email("Некорректный email").max(255),
+});
+
+export const verifyEmailSchema = z.object({
+  token: z.string().min(1).max(128),
+});
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Введите текущий пароль").max(100),
   newPassword: z.string().min(6, "Минимум 6 символов").max(100),

@@ -125,7 +125,7 @@ export function Header() {
         </button>
         <button
           type="button"
-          className="btn btn-secondary flex h-11 w-11 items-center justify-center p-0 md:hidden"
+          className="btn btn-secondary flex h-11 w-11 items-center justify-center p-0 md:!hidden"
           aria-label={menuOpen ? "Закрыть навигацию" : "Открыть навигацию"}
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"
