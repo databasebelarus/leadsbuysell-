@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminListingControls } from "@/components/AdminListingControls";
 import { ContactButtons } from "@/components/ContactButtons";
@@ -13,11 +14,65 @@ import { pickSimilarBuys } from "@/lib/matching";
 import { prisma } from "@/lib/prisma";
 import type { Listing } from "@/lib/types";
 
+type ListingDetailPageProps = {
+  params: Promise<{ id: string }>;
+};
+
+export async function generateMetadata({
+  params,
+}: ListingDetailPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const listingId = Number(id);
+  if (!Number.isSafeInteger(listingId) || listingId <= 0) {
+    return {
+      title: "Объявление не найдено",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const listing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      status: true,
+      isPaused: true,
+    },
+  });
+  if (!listing || listing.status !== "approved" || listing.isPaused) {
+    return {
+      title: "Объявление недоступно",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const description =
+    listing.description.replace(/\s+/g, " ").trim().slice(0, 160) ||
+    `Объявление «${listing.title}» на LeadsBuySell.`;
+  const url = `/listings/${listing.id}`;
+
+  return {
+    title: listing.title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "article",
+      title: listing.title,
+      description,
+      url,
+    },
+    twitter: {
+      card: "summary",
+      title: listing.title,
+      description,
+    },
+  };
+}
+
 export default function ListingDetailPage({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+}: ListingDetailPageProps) {
   return (
     <Suspense
       fallback={

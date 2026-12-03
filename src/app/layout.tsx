@@ -14,10 +14,30 @@ const display = Source_Serif_4({
   subsets: ["latin", "cyrillic"],
 });
 
+const siteTitle = "LeadsBuySell — покупка и продажа B2B-лидов";
+const siteDescription =
+  "Находите и публикуйте B2B-лиды: объявления «Куплю» и «Продам», поиск по категориям и географии.";
+
 export const metadata: Metadata = {
-  title: "LeadsBuySell — маркетплейс лидов",
-  description:
-    "Покупка и продажа лидов: объявления «Куплю» и «Продам», геофильтры и модерация.",
+  metadataBase: new URL("https://leadsbuysell.ru"),
+  title: {
+    default: siteTitle,
+    template: "%s | LeadsBuySell",
+  },
+  description: siteDescription,
+  applicationName: "LeadsBuySell",
+  openGraph: {
+    type: "website",
+    locale: "ru_RU",
+    siteName: "LeadsBuySell",
+    title: siteTitle,
+    description: siteDescription,
+  },
+  twitter: {
+    card: "summary",
+    title: siteTitle,
+    description: siteDescription,
+  },
 };
 
 export const viewport: Viewport = {
