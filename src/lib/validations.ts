@@ -58,14 +58,11 @@ export const categorySchema = z.object({
   name: z.string().trim().min(2).max(120),
 });
 
-export const reactionSchema = z.object({
-  targetUserId: z.coerce.number().int().positive(),
-  listingId: z.coerce.number().int().positive().optional().nullable(),
-  sentiment: z.enum(["positive", "negative"]),
-  comment: z.string().trim().min(10, "Минимум 10 символов").max(2000),
-});
-
 export const moderationSchema = z.object({
   status: z.enum(["approved", "rejected"]),
   rejectionReason: z.string().trim().max(255).optional().nullable(),
+});
+
+export const listingPauseSchema = z.object({
+  isPaused: z.boolean(),
 });

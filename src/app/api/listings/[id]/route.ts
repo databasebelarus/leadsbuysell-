@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireUser, badRequest, forbidden } from "@/lib/auth";
-import { listingSchema } from "@/lib/validations";
-import {
-  listingPublicInclude,
-  serializeListing,
-  getReactionStats,
-} from "@/lib/listings";
-import { getSession } from "@/lib/auth";
+import { getSession, requireUser, badRequest, forbidden } from "@/lib/auth";
+import { listingPauseSchema, listingSchema } from "@/lib/validations";
+import { listingPublicInclude, serializeListing } from "@/lib/listings";
 
 export async function GET(
   _request: Request,
@@ -19,16 +14,7 @@ export async function GET(
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
-    include: {
-      ...listingPublicInclude,
-      reactions: {
-        where: { status: "approved" },
-        orderBy: { createdAt: "desc" },
-        include: {
-          author: { select: { id: true, name: true } },
-        },
-      },
-    },
+    include: listingPublicInclude,
   });
 
   if (!listing) {
@@ -38,14 +24,64 @@ export async function GET(
   const session = await getSession();
   const isOwner = session?.id === listing.userId;
   const isAdmin = session?.role === "admin";
-  if (listing.status !== "approved" && !isOwner && !isAdmin) {
+  if (
+    (listing.status !== "approved" || listing.isPaused) &&
+    !isOwner &&
+    !isAdmin
+  ) {
     return NextResponse.json({ error: "Не найдено" }, { status: 404 });
   }
 
-  const stats = await getReactionStats([listing.userId]);
   return NextResponse.json({
-    listing: serializeListing(listing, stats),
+    listing: serializeListing(listing),
   });
+}
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { user, error } = await requireUser();
+  if (error) return error;
+
+  const { id } = await params;
+  const listingId = Number(id);
+  if (!Number.isInteger(listingId) || listingId <= 0) {
+    return badRequest("Некорректный id");
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = listingPauseSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest("Ошибка валидации", parsed.error.flatten());
+  }
+
+  const existing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    select: { id: true, userId: true, status: true },
+  });
+  if (!existing) {
+    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
+  }
+  if (existing.userId !== user!.id) {
+    return forbidden("Можно менять публикацию только своего объявления");
+  }
+  if (existing.status !== "approved") {
+    return badRequest("Временно снять или возобновить можно только опубликованное объявление");
+  }
+
+  const updated = await prisma.listing.updateMany({
+    where: { id: listingId, userId: user!.id, status: "approved" },
+    data: { isPaused: parsed.data.isPaused },
+  });
+  if (updated.count === 0) {
+    return NextResponse.json(
+      { error: "Статус объявления изменился. Обновите страницу." },
+      { status: 409 },
+    );
+  }
+
+  return NextResponse.json({ isPaused: parsed.data.isPaused });
 }
 
 export async function PUT(
@@ -85,13 +121,13 @@ export async function PUT(
       contactViber: data.contactViber || null,
       contactWhatsapp: data.contactWhatsapp || null,
       status: "pending",
+      isPaused: false,
       rejectionReason: null,
     },
     include: listingPublicInclude,
   });
 
-  const stats = await getReactionStats([listing.userId]);
-  return NextResponse.json({ listing: serializeListing(listing, stats) });
+  return NextResponse.json({ listing: serializeListing(listing) });
 }
 
 export async function DELETE(

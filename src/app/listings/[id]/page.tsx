@@ -1,16 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdminListingControls } from "@/components/AdminListingControls";
 import { ContactButtons } from "@/components/ContactButtons";
 import { ListingCard } from "@/components/ListingCard";
-import { TypeBadge } from "@/components/StatusBadge";
+import { ListingViewTracker } from "@/components/ListingViewTracker";
+import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { getSession } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
-import {
-  getReactionStats,
-  listingPublicInclude,
-  serializeListing,
-} from "@/lib/listings";
+import { listingPublicInclude, serializeListing } from "@/lib/listings";
 import { pickSimilarBuys } from "@/lib/matching";
 import { prisma } from "@/lib/prisma";
 import type { Listing } from "@/lib/types";
@@ -44,36 +42,29 @@ async function ListingDetailContent({
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
-    include: {
-      ...listingPublicInclude,
-      reactions: {
-        where: { status: "approved" },
-        orderBy: { createdAt: "desc" },
-        include: { author: { select: { id: true, name: true } } },
-      },
-    },
+    include: listingPublicInclude,
   });
   if (!listing) notFound();
 
   const session = await getSession();
+  const isAdmin = session?.role === "admin";
   const canView =
-    listing.status === "approved" ||
+    (listing.status === "approved" && !listing.isPaused) ||
     session?.id === listing.userId ||
-    session?.role === "admin";
+    isAdmin;
   if (!canView) notFound();
 
-  const stats = await getReactionStats([listing.userId]);
-  const serialized = serializeListing(listing, stats);
+  const serialized = serializeListing(listing);
 
   let similar: Listing[] = [];
   if (
     listing.type === "sell" &&
-    (listing.status === "approved" ||
+    ((listing.status === "approved" && !listing.isPaused) ||
       session?.id === listing.userId ||
-      session?.role === "admin")
+      isAdmin)
   ) {
     const buys = await prisma.listing.findMany({
-      where: { type: "buy", status: "approved" },
+      where: { type: "buy", status: "approved", isPaused: false },
       include: listingPublicInclude,
       take: 80,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -84,12 +75,12 @@ async function ListingDetailContent({
       ...pickSimilarBuys(listing, same, 5),
       ...pickSimilarBuys(listing, other, 5),
     ].slice(0, 5);
-    const simStats = await getReactionStats(picked.map((p) => p.userId));
-    similar = picked.map((item) => serializeListing(item, simStats) as unknown as Listing);
+    similar = picked.map((item) => serializeListing(item) as unknown as Listing);
   }
 
   return (
     <div className="container space-y-6">
+      <ListingViewTracker listingId={listing.id} />
       <Link href="/" className="text-sm font-semibold text-[var(--brand)]">
         ← К каталогу
       </Link>
@@ -98,8 +89,8 @@ async function ListingDetailContent({
         <div className="flex flex-wrap gap-2">
           <TypeBadge type={listing.type} />
           <span className="chip">{listing.category.name}</span>
-          {listing.status !== "approved" && (
-            <span className={`chip badge-${listing.status}`}>{listing.status}</span>
+          {(listing.status !== "approved" || listing.isPaused) && (
+            <StatusBadge status={listing.status} isPaused={listing.isPaused} />
           )}
         </div>
 
@@ -108,8 +99,7 @@ async function ListingDetailContent({
             {listing.title}
           </h1>
           <p className="mt-2 text-sm text-[var(--muted)]">
-            {listing.user.name} · +{stats.get(listing.userId)?.positive ?? 0} / −
-            {stats.get(listing.userId)?.negative ?? 0} · {formatDate(listing.createdAt)}
+            {listing.user.name} · {formatDate(listing.createdAt)}
           </p>
         </div>
 
@@ -145,26 +135,12 @@ async function ListingDetailContent({
           />
         </section>
 
-        {listing.reactions.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
-              Одобренные реакции об авторе
-            </h2>
-            {listing.reactions.map((reaction) => (
-              <div
-                key={reaction.id}
-                className="rounded-xl border border-[var(--line)] bg-[#f8fbf9] p-3"
-              >
-                <p className="mb-1 text-sm font-semibold">
-                  {reaction.sentiment === "positive" ? "Положительная" : "Отрицательная"}{" "}
-                  · {reaction.author.name}
-                </p>
-                <p className="text-sm leading-relaxed text-[var(--muted)]">
-                  {reaction.comment}
-                </p>
-              </div>
-            ))}
-          </section>
+        {isAdmin && (
+          <AdminListingControls
+            listingId={listing.id}
+            status={listing.status}
+            isPaused={listing.isPaused}
+          />
         )}
       </article>
 
@@ -179,17 +155,11 @@ async function ListingDetailContent({
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             {similar.map((item) => (
-              <div key={item.id} className="space-y-3">
-                <ListingCard listing={item} />
-                <div className="card-surface p-3">
-                  <ContactButtons
-                    telegram={item.contactTelegram}
-                    phone={item.contactPhone}
-                    viber={item.contactViber}
-                    whatsapp={item.contactWhatsapp}
-                  />
-                </div>
-              </div>
+              <ListingCard
+                key={item.id}
+                listing={item}
+                isAdmin={isAdmin}
+              />
             ))}
           </div>
         </section>

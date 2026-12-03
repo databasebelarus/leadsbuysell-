@@ -23,21 +23,14 @@ enum ModerationStatus {
   rejected
 }
 
-enum Sentiment {
-  positive
-  negative
-}
-
 model User {
-  id           Int        @id @default(autoincrement())
-  email        String     @unique @db.VarChar(255)
-  passwordHash String     @map("password_hash") @db.VarChar(255)
-  name         String     @db.VarChar(100)
-  role         Role       @default(user)
-  createdAt    DateTime   @default(now()) @map("created_at")
+  id           Int      @id @default(autoincrement())
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  name         String   @db.VarChar(100)
+  role         Role     @default(user)
+  createdAt    DateTime @default(now()) @map("created_at")
   listings     Listing[]
-  reactionsAuthored Reaction[] @relation("ReactionAuthor")
-  reactionsReceived Reaction[] @relation("ReactionTarget")
 
   @@map("users")
 }
@@ -65,13 +58,14 @@ model Listing {
   contactViber     String?          @map("contact_viber") @db.VarChar(50)
   contactWhatsapp  String?          @map("contact_whatsapp") @db.VarChar(50)
   status           ModerationStatus @default(pending)
+  isPaused         Boolean          @default(false) @map("is_paused")
   isPaidPlacement  Boolean          @default(false) @map("is_paid_placement")
+  viewCount        Int              @default(0) @map("view_count")
   rejectionReason  String?          @map("rejection_reason") @db.VarChar(255)
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
   user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   category         Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  reactions        Reaction[]
 
   @@index([status, createdAt, id])
   @@index([status, isPaidPlacement, createdAt])
@@ -79,25 +73,4 @@ model Listing {
   @@index([categoryId])
   @@index([userId])
   @@map("listings")
-}
-
-model Reaction {
-  id              Int              @id @default(autoincrement())
-  authorId        Int              @map("author_id")
-  targetUserId    Int              @map("target_user_id")
-  listingId       Int?             @map("listing_id")
-  sentiment       Sentiment
-  comment         String           @db.Text
-  status          ModerationStatus @default(pending)
-  rejectionReason String?          @map("rejection_reason") @db.VarChar(255)
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
-  author          User             @relation("ReactionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  targetUser      User             @relation("ReactionTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
-  listing         Listing?         @relation(fields: [listingId], references: [id], onDelete: SetNull)
-
-  @@index([status])
-  @@index([targetUserId, status])
-  @@index([authorId])
-  @@map("reactions")
 }

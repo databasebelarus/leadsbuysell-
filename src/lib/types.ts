@@ -18,20 +18,14 @@ export type Listing = {
   contactViber: string | null;
   contactWhatsapp: string | null;
   status: "pending" | "approved" | "rejected";
+  isPaused: boolean;
   isPaidPlacement: boolean;
+  viewCount: number;
   rejectionReason: string | null;
   createdAt: string;
   updatedAt: string;
   category: { id: number; name: string; slug: string };
   user: { id: number; name: string };
-  reactionStats?: { positive: number; negative: number };
-  reactions?: Array<{
-    id: number;
-    sentiment: "positive" | "negative";
-    comment: string;
-    createdAt: string;
-    author: { id: number; name: string };
-  }>;
 };
 
 export type SessionUser = {

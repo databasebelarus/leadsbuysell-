@@ -6,19 +6,7 @@ import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { formatDate } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
-type Reaction = {
-  id: number;
-  sentiment: "positive" | "negative";
-  comment: string;
-  status: "pending" | "approved" | "rejected";
-  rejectionReason: string | null;
-  createdAt: string;
-  author: { id: number; name: string; email: string };
-  targetUser: { id: number; name: string; email: string };
-  listing: { id: number; title: string; type: "buy" | "sell" } | null;
-};
-
-type Tab = "listings-pending" | "listings-all" | "reactions" | "categories";
+type Tab = "listings-pending" | "listings-all" | "categories";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -26,7 +14,6 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("listings-pending");
   const [pending, setPending] = useState<Listing[]>([]);
   const [allListings, setAllListings] = useState<Listing[]>([]);
-  const [reactions, setReactions] = useState<Reaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryName, setCategoryName] = useState("");
   const [error, setError] = useState("");
@@ -41,15 +28,13 @@ export default function AdminPage() {
     }
     setUser(me.user);
 
-    const [p, a, r, c] = await Promise.all([
+    const [p, a, c] = await Promise.all([
       fetch("/api/admin/listings?status=pending&limit=50").then((res) => res.json()),
       fetch("/api/admin/listings?limit=50").then((res) => res.json()),
-      fetch("/api/admin/reactions?status=pending").then((res) => res.json()),
       fetch("/api/categories").then((res) => res.json()),
     ]);
     setPending(p.items ?? []);
     setAllListings(a.items ?? []);
-    setReactions(r.reactions ?? []);
     setCategories(c.categories ?? []);
     setLoading(false);
   }, [router]);
@@ -111,31 +96,6 @@ export default function AdminPage() {
 
   async function unpublish(id: number) {
     await moderateListing(id, "rejected");
-  }
-
-  async function moderateReaction(id: number, status: "approved" | "rejected") {
-    let rejectionReason: string | null = null;
-    if (status === "rejected") {
-      rejectionReason = prompt("Причина отклонения")?.trim() || null;
-      if (!rejectionReason) return;
-    }
-    const res = await fetch(`/api/admin/reactions/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, rejectionReason }),
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      setError(data.error || "Ошибка модерации");
-      return;
-    }
-    await reload();
-  }
-
-  async function deleteReaction(id: number) {
-    if (!confirm("Удалить реакцию?")) return;
-    await fetch(`/api/admin/reactions/${id}`, { method: "DELETE" });
-    await reload();
   }
 
   async function createCategory(e: React.FormEvent) {
@@ -203,7 +163,7 @@ export default function AdminPage() {
           Админ-панель
         </h1>
         <p className="mt-1 text-[var(--muted)]">
-          {user?.name} · модерация объявлений, реакций и категорий
+          {user?.name} · модерация объявлений и категорий
         </p>
       </section>
 
@@ -212,7 +172,6 @@ export default function AdminPage() {
           [
             ["listings-pending", "Очередь объявлений"],
             ["listings-all", "Все объявления"],
-            ["reactions", "Модерация реакций"],
             ["categories", "Категории"],
           ] as const
         ).map(([key, label]) => (
@@ -264,7 +223,9 @@ export default function AdminPage() {
               }
               onReject={
                 listing.status === "approved"
-                  ? () => void unpublish(listing.id)
+                  ? listing.isPaused
+                    ? undefined
+                    : () => void unpublish(listing.id)
                   : () => void moderateListing(listing.id, "rejected")
               }
               rejectLabel={listing.status === "approved" ? "Снять с публикации" : "Отклонить"}
@@ -278,61 +239,6 @@ export default function AdminPage() {
               onDelete={() => void deleteListing(listing.id)}
             />
           ))}
-        </div>
-      )}
-
-      {tab === "reactions" && (
-        <div className="space-y-3">
-          {reactions.map((reaction) => (
-            <article key={reaction.id} className="card-surface space-y-2 p-4">
-              <div className="flex flex-wrap gap-2">
-                <span className="chip">
-                  {reaction.sentiment === "positive"
-                    ? "Положительная"
-                    : "Отрицательная"}
-                </span>
-                <StatusBadge status={reaction.status} />
-              </div>
-              <p className="text-sm">
-                <strong>{reaction.author.name}</strong> →{" "}
-                <strong>{reaction.targetUser.name}</strong>
-              </p>
-              {reaction.listing && (
-                <p className="text-sm text-[var(--muted)]">
-                  Объявление: #{reaction.listing.id} {reaction.listing.title}
-                </p>
-              )}
-              <p className="text-sm leading-relaxed">{reaction.comment}</p>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => void moderateReaction(reaction.id, "approved")}
-                >
-                  Одобрить
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => void moderateReaction(reaction.id, "rejected")}
-                >
-                  Отклонить
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  onClick={() => void deleteReaction(reaction.id)}
-                >
-                  Удалить
-                </button>
-              </div>
-            </article>
-          ))}
-          {!reactions.length && (
-            <p className="card-surface p-4 text-[var(--muted)]">
-              Нет реакций на модерации
-            </p>
-          )}
         </div>
       )}
 
@@ -413,7 +319,9 @@ function AdminListingCard({
       <div className="flex flex-wrap gap-2">
         <TypeBadge type={listing.type} />
         <span className="chip">{listing.category.name}</span>
-        {showStatus && <StatusBadge status={listing.status} />}
+        {showStatus && (
+          <StatusBadge status={listing.status} isPaused={listing.isPaused} />
+        )}
         {isPaidPlacement && (
           <span className="chip text-[var(--brand)]">В рекламном блоке</span>
         )}

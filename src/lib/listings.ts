@@ -8,58 +8,15 @@ export const listingPublicInclude = {
     select: {
       id: true,
       name: true,
-      _count: {
-        select: {
-          reactionsReceived: true,
-        },
-      },
     },
   },
 } satisfies Prisma.ListingInclude;
 
-export async function getReactionStats(userIds: number[]) {
-  if (!userIds.length) return new Map<number, { positive: number; negative: number }>();
-
-  const grouped = await prisma.reaction.groupBy({
-    by: ["targetUserId", "sentiment"],
-    where: {
-      targetUserId: { in: userIds },
-      status: "approved",
-    },
-    _count: { _all: true },
-  });
-
-  const map = new Map<number, { positive: number; negative: number }>();
-  for (const id of userIds) {
-    map.set(id, { positive: 0, negative: 0 });
-  }
-  for (const row of grouped) {
-    const current = map.get(row.targetUserId) ?? { positive: 0, negative: 0 };
-    if (row.sentiment === "positive") current.positive = row._count._all;
-    else current.negative = row._count._all;
-    map.set(row.targetUserId, current);
-  }
-  return map;
-}
-
-export function serializeListing<T extends { locations: unknown; user?: { id: number } }>(
+export function serializeListing<T extends { locations: unknown }>(
   listing: T,
-  stats?: Map<number, { positive: number; negative: number }>,
-): Omit<T, "locations"> & {
-  locations: string[];
-  reactionStats?: { positive: number; negative: number };
-} {
+): Omit<T, "locations"> & { locations: string[] } {
   const locations = parseLocations(listing.locations);
-  const reactionStats =
-    listing.user && stats
-      ? stats.get(listing.user.id) ?? { positive: 0, negative: 0 }
-      : undefined;
-
-  return {
-    ...listing,
-    locations,
-    reactionStats,
-  };
+  return { ...listing, locations };
 }
 
 type ListFilters = {
@@ -68,6 +25,7 @@ type ListFilters = {
   locations?: string[];
   q?: string;
   status?: "pending" | "approved" | "rejected";
+  isPaused?: boolean;
   isPaidPlacement?: boolean;
   userId?: number;
   limit?: number;
@@ -80,6 +38,7 @@ export async function queryListings(filters: ListFilters) {
 
   const where: Prisma.ListingWhereInput = {};
   if (filters.status) where.status = filters.status;
+  if (filters.isPaused !== undefined) where.isPaused = filters.isPaused;
   if (filters.isPaidPlacement !== undefined) {
     where.isPaidPlacement = filters.isPaidPlacement;
   }
@@ -139,11 +98,8 @@ export async function queryListings(filters: ListFilters) {
     items = filtered.slice(offset, offset + limit);
   }
 
-  const userIds = items.map((i) => i.user.id);
-  const stats = await getReactionStats(userIds);
-
   return {
-    items: items.map((item) => serializeListing(item, stats)),
+    items: items.map((item) => serializeListing(item)),
     total,
     limit,
     offset,

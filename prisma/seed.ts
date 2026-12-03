@@ -2,7 +2,6 @@ import {
   PrismaClient,
   ListingType,
   ModerationStatus,
-  Sentiment,
 } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
@@ -481,86 +480,6 @@ async function main() {
         },
       }));
     listings.push(created);
-  }
-
-  const approvedSell = listings.find((l) => l.type === "sell" && l.status === "approved")!;
-  const approvedBuy = listings.find((l) => l.type === "buy" && l.status === "approved")!;
-
-  const reactionDefs = [
-      {
-        authorId: users[0].id,
-        targetUserId: users[1].id,
-        listingId: approvedBuy.id,
-        sentiment: Sentiment.positive,
-        comment:
-          "Отличный контрагент: быстро ответил, оплата вовремя, лиды с нужными полями.",
-        status: ModerationStatus.approved,
-      },
-      {
-        authorId: users[1].id,
-        targetUserId: users[0].id,
-        listingId: approvedSell.id,
-        sentiment: Sentiment.positive,
-        comment:
-          "Качественный поток по новостройкам, конверсия в встречи выше ожиданий.",
-        status: ModerationStatus.approved,
-      },
-      {
-        authorId: users[2].id,
-        targetUserId: users[0].id,
-        listingId: approvedSell.id,
-        sentiment: Sentiment.negative,
-        comment:
-          "Были задержки с передачей контактов в вечернее время, пришлось ждать дольше SLA.",
-        status: ModerationStatus.approved,
-      },
-      {
-        authorId: users[0].id,
-        targetUserId: users[2].id,
-        listingId: null,
-        sentiment: Sentiment.positive,
-        comment: "Удобная коммуникация в Telegram, условия прозрачные.",
-        status: ModerationStatus.pending,
-      },
-      {
-        authorId: users[1].id,
-        targetUserId: users[2].id,
-        listingId: approvedBuy.id,
-        sentiment: Sentiment.negative,
-        comment: "Часть номеров оказалась недоступна, ждём замены по гарантии.",
-        status: ModerationStatus.pending,
-      },
-      {
-        authorId: users[2].id,
-        targetUserId: users[1].id,
-        listingId: null,
-        sentiment: Sentiment.negative,
-        comment: "Некорректный тон переписки, сотрудничество не сложилось.",
-        status: ModerationStatus.rejected,
-        rejectionReason: "Недостаточно конкретики, оценочные формулировки",
-      },
-      {
-        authorId: users[0].id,
-        targetUserId: users[1].id,
-        listingId: approvedSell.id,
-        sentiment: Sentiment.positive,
-        comment: "Повторная сделка прошла без замечаний.",
-        status: ModerationStatus.rejected,
-        rejectionReason: "Дублирует уже одобренный отзыв",
-      },
-  ];
-
-  for (const data of reactionDefs) {
-    const existing = await prisma.reaction.findFirst({
-      where: {
-        authorId: data.authorId,
-        targetUserId: data.targetUserId,
-        listingId: data.listingId,
-        sentiment: data.sentiment,
-        comment: data.comment,
-      },
-    });
-    if (!existing) await prisma.reaction.create({ data });
   }
 
   console.log("Seed completed:");

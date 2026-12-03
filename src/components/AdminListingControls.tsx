@@ -2,14 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { Listing } from "@/lib/types";
 
 type Action = "unpublish" | "delete";
 
 export function AdminListingControls({
   listingId,
+  status,
+  isPaused,
   onChanged,
 }: {
   listingId: number;
+  status: Listing["status"];
+  isPaused: boolean;
   onChanged?: () => void;
 }) {
   const router = useRouter();
@@ -73,14 +78,16 @@ export function AdminListingControls({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="btn btn-sm btn-secondary"
-          onClick={unpublish}
-          disabled={busyAction !== null}
-        >
-          {busyAction === "unpublish" ? "Снимаем…" : "Снять с публикации"}
-        </button>
+        {status === "approved" && !isPaused && (
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={unpublish}
+            disabled={busyAction !== null}
+          >
+            {busyAction === "unpublish" ? "Снимаем…" : "Снять с публикации"}
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-sm btn-danger"

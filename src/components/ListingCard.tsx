@@ -8,10 +8,12 @@ export function ListingCard({
   listing,
   isAdmin = false,
   onAdminAction,
+  compact = false,
 }: {
   listing: Listing;
   isAdmin?: boolean;
   onAdminAction?: () => void;
+  compact?: boolean;
 }) {
   return (
     <article
@@ -21,21 +23,40 @@ export function ListingCard({
           : "hover:border-[#b9cbc2]"
       }`}
     >
-      <Link href={`/listings/${listing.id}`} className="block p-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+      <Link
+        href={`/listings/${listing.id}`}
+        className={`block ${compact ? "p-3" : "p-4"}`}
+      >
+        <div
+          className={`flex flex-wrap items-center ${
+            compact ? "mb-2 gap-1.5" : "mb-3 gap-2"
+          }`}
+        >
           <TypeBadge type={listing.type} />
           <span className="chip">{listing.category.name}</span>
           {listing.isPaidPlacement && (
             <span className="chip text-[var(--brand)]">Реклама</span>
           )}
         </div>
-        <h3 className="mb-2 font-[family-name:var(--font-fraunces)] text-xl leading-snug">
+        <h3
+          className={`font-[family-name:var(--font-fraunces)] leading-snug ${
+            compact ? "mb-1.5 text-lg" : "mb-2 text-xl"
+          }`}
+        >
           {listing.title}
         </h3>
-        <p className="mb-3 line-clamp-3 text-sm leading-relaxed text-[var(--muted)]">
+        <p
+          className={`text-sm leading-relaxed text-[var(--muted)] ${
+            compact ? "mb-2 line-clamp-2" : "mb-3 line-clamp-3"
+          }`}
+        >
           {listing.description}
         </p>
-        <div className="mb-3 flex flex-wrap gap-1.5">
+        <div
+          className={`flex flex-wrap gap-1.5 ${
+            compact ? "mb-2" : "mb-3"
+          }`}
+        >
           {listing.locations.slice(0, 3).map((loc) => (
             <span key={loc} className="chip">
               {loc}
@@ -46,21 +67,15 @@ export function ListingCard({
           )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-          <span>
-            {listing.user.name}
-            {listing.reactionStats ? (
-              <>
-                {" "}
-                · +{listing.reactionStats.positive} / −{listing.reactionStats.negative}
-              </>
-            ) : null}
-          </span>
+          <span>{listing.user.name}</span>
           <span>{formatDate(listing.createdAt)}</span>
         </div>
       </Link>
-      {isAdmin && listing.status === "approved" && (
+      {isAdmin && (
         <AdminListingControls
           listingId={listing.id}
+          status={listing.status}
+          isPaused={listing.isPaused}
           onChanged={onAdminAction}
         />
       )}

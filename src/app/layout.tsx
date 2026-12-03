@@ -17,7 +17,7 @@ const display = Source_Serif_4({
 export const metadata: Metadata = {
   title: "LeadsBuySell — маркетплейс лидов",
   description:
-    "Покупка и продажа лидов: объявления «Куплю» и «Продам», геофильтры, реакции и модерация.",
+    "Покупка и продажа лидов: объявления «Куплю» и «Продам», геофильтры и модерация.",
 };
 
 export const viewport: Viewport = {

@@ -280,6 +280,11 @@ textarea {
   color: var(--ok);
 }
 
+.badge-paused {
+  background: var(--hover-bg);
+  color: var(--muted);
+}
+
 .badge-rejected {
   background: var(--danger-soft);
   color: var(--danger);
@@ -293,7 +298,11 @@ textarea {
 }
 
 .paid-placement-card {
-  border: 2px solid var(--paid-ad-border);
+  border: 1px solid var(--paid-ad-border);
+}
+
+.paid-placement-section {
+  border-color: color-mix(in srgb, var(--paid-ad-border) 22%, var(--line));
 }
 
 .paid-placement-card:hover {

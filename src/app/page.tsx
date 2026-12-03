@@ -26,6 +26,7 @@ async function HomeContent() {
     prisma.category.findMany({ orderBy: { name: "asc" } }),
     queryListings({
       status: "approved",
+      isPaused: false,
       isPaidPlacement: true,
       limit: 6,
     }),
@@ -55,7 +56,7 @@ async function HomeContent() {
 
       <section
         aria-labelledby="paid-ads-heading"
-        className="card-surface rise-in space-y-4 p-5 sm:p-6"
+        className="card-surface paid-placement-section rise-in space-y-4 p-5 sm:p-6"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -77,17 +78,24 @@ async function HomeContent() {
         </div>
 
         {paidListings.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {paidListings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} isAdmin={isAdmin} />
+              <ListingCard
+                key={listing.id}
+                listing={listing}
+                isAdmin={isAdmin}
+                compact
+              />
             ))}
           </div>
         ) : (
           <div className="rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--hover-bg)] px-4 py-6 text-center">
             <p className="font-semibold">Пока нет рекламных объявлений</p>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Разместите одобренное объявление в рекламном блоке через админ-панель.
-            </p>
+            {isAdmin && (
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                Разместите одобренное объявление в рекламном блоке через админ-панель.
+              </p>
+            )}
           </div>
         )}
       </section>

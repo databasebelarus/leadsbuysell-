@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser, badRequest } from "@/lib/auth";
 import { listingSchema } from "@/lib/validations";
-import { queryListings, serializeListing, getReactionStats } from "@/lib/listings";
+import { queryListings, serializeListing } from "@/lib/listings";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -37,6 +37,7 @@ export async function GET(request: Request) {
     locations,
     q,
     status: mine ? status ?? undefined : "approved",
+    isPaused: mine ? undefined : false,
     isPaidPlacement:
       isPaidPlacementParam === "true"
         ? true
@@ -87,9 +88,8 @@ export async function POST(request: Request) {
     },
   });
 
-  const stats = await getReactionStats([user!.id]);
   return NextResponse.json(
-    { listing: serializeListing(listing, stats) },
+    { listing: serializeListing(listing) },
     { status: 201 },
   );
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, badRequest } from "@/lib/auth";
 import { moderationSchema } from "@/lib/validations";
-import { listingPublicInclude, serializeListing, getReactionStats } from "@/lib/listings";
+import { listingPublicInclude, serializeListing } from "@/lib/listings";
 
 export async function PATCH(
   request: Request,
@@ -28,7 +28,9 @@ export async function PATCH(
       where: { id: listingId },
       data: {
         status: parsed.data.status,
-        ...(parsed.data.status === "rejected" ? { isPaidPlacement: false } : {}),
+        ...(parsed.data.status === "rejected"
+          ? { isPaidPlacement: false, isPaused: false }
+          : {}),
         rejectionReason:
           parsed.data.status === "rejected"
             ? parsed.data.rejectionReason!.trim()
@@ -36,8 +38,7 @@ export async function PATCH(
       },
       include: listingPublicInclude,
     });
-    const stats = await getReactionStats([listing.userId]);
-    return NextResponse.json({ listing: serializeListing(listing, stats) });
+    return NextResponse.json({ listing: serializeListing(listing) });
   } catch {
     return NextResponse.json({ error: "Не найдено" }, { status: 404 });
   }
