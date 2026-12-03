@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Manrope, Source_Serif_4 } from "next/font/google";
 import { Suspense } from "react";
 import { Header } from "@/components/Header";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -19,7 +20,7 @@ const siteDescription =
   "Находите и публикуйте B2B-лиды: объявления «Куплю» и «Продам», поиск по категориям и географии.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://leadsbuysell.ru"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: siteTitle,
     template: "%s | LeadsBuySell",
