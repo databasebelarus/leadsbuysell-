@@ -33,7 +33,9 @@ export async function GET(
   }
 
   return NextResponse.json({
-    listing: serializeListing(listing),
+    listing: serializeListing(listing, Boolean(session)),
+  }, {
+    headers: session ? { "Cache-Control": "private, no-store" } : undefined,
   });
 }
 
@@ -127,7 +129,7 @@ export async function PUT(
     include: listingPublicInclude,
   });
 
-  return NextResponse.json({ listing: serializeListing(listing) });
+  return NextResponse.json({ listing: serializeListing(listing, true) });
 }
 
 export async function DELETE(

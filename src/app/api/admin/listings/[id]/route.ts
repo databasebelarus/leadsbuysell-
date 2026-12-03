@@ -38,7 +38,7 @@ export async function PATCH(
       },
       include: listingPublicInclude,
     });
-    return NextResponse.json({ listing: serializeListing(listing) });
+    return NextResponse.json({ listing: serializeListing(listing, true) });
   } catch {
     return NextResponse.json({ error: "Не найдено" }, { status: 404 });
   }

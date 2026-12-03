@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireUser, badRequest } from "@/lib/auth";
+import { getSession, requireUser, badRequest } from "@/lib/auth";
 import { listingSchema } from "@/lib/validations";
 import { queryListings, serializeListing } from "@/lib/listings";
 
@@ -25,10 +25,14 @@ export async function GET(request: Request) {
   const isPaidPlacementParam = searchParams.get("is_paid_placement");
 
   let userId: number | undefined;
+  let includeContacts = false;
   if (mine) {
     const { user, error } = await requireUser();
     if (error) return error;
     userId = user!.id;
+    includeContacts = true;
+  } else {
+    includeContacts = Boolean(await getSession());
   }
 
   const result = await queryListings({
@@ -47,9 +51,12 @@ export async function GET(request: Request) {
     userId,
     limit: Number.isFinite(limit) ? limit : 12,
     offset: Number.isFinite(offset) ? offset : 0,
+    includeContacts,
   });
 
-  return NextResponse.json(result);
+  return NextResponse.json(result, {
+    headers: includeContacts ? { "Cache-Control": "private, no-store" } : undefined,
+  });
 }
 
 export async function POST(request: Request) {
@@ -89,7 +96,7 @@ export async function POST(request: Request) {
   });
 
   return NextResponse.json(
-    { listing: serializeListing(listing) },
+    { listing: serializeListing(listing, true) },
     { status: 201 },
   );
 }

@@ -12,11 +12,29 @@ export const listingPublicInclude = {
   },
 } satisfies Prisma.ListingInclude;
 
-export function serializeListing<T extends { locations: unknown }>(
+type ListingWithContacts = {
+  locations: unknown;
+  contactTelegram: string | null;
+  contactPhone: string | null;
+  contactViber: string | null;
+  contactWhatsapp: string | null;
+};
+type ListingContactKeys = Exclude<keyof ListingWithContacts, "locations">;
+
+export function serializeListing<T extends ListingWithContacts>(
   listing: T,
-): Omit<T, "locations"> & { locations: string[] } {
-  const locations = parseLocations(listing.locations);
-  return { ...listing, locations };
+  includeContacts = false,
+): Omit<T, keyof ListingWithContacts> &
+  { locations: string[] } &
+  Pick<ListingWithContacts, ListingContactKeys> {
+  return {
+    ...listing,
+    locations: parseLocations(listing.locations),
+    contactTelegram: includeContacts ? listing.contactTelegram : null,
+    contactPhone: includeContacts ? listing.contactPhone : null,
+    contactViber: includeContacts ? listing.contactViber : null,
+    contactWhatsapp: includeContacts ? listing.contactWhatsapp : null,
+  };
 }
 
 type ListFilters = {
@@ -30,6 +48,7 @@ type ListFilters = {
   userId?: number;
   limit?: number;
   offset?: number;
+  includeContacts?: boolean;
 };
 
 export async function queryListings(filters: ListFilters) {
@@ -99,7 +118,7 @@ export async function queryListings(filters: ListFilters) {
   }
 
   return {
-    items: items.map((item) => serializeListing(item)),
+    items: items.map((item) => serializeListing(item, filters.includeContacts)),
     total,
     limit,
     offset,

@@ -75,7 +75,9 @@ async function ListingDetailContent({
       ...pickSimilarBuys(listing, same, 5),
       ...pickSimilarBuys(listing, other, 5),
     ].slice(0, 5);
-    similar = picked.map((item) => serializeListing(item) as unknown as Listing);
+    similar = picked.map(
+      (item) => serializeListing(item, Boolean(session)) as unknown as Listing,
+    );
   }
 
   return (
@@ -127,12 +129,26 @@ async function ListingDetailContent({
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
             Контакты
           </h2>
-          <ContactButtons
-            telegram={listing.contactTelegram}
-            phone={listing.contactPhone}
-            viber={listing.contactViber}
-            whatsapp={listing.contactWhatsapp}
-          />
+          {session ? (
+            <ContactButtons
+              telegram={listing.contactTelegram}
+              phone={listing.contactPhone}
+              viber={listing.contactViber}
+              whatsapp={listing.contactWhatsapp}
+            />
+          ) : (
+            <p className="text-sm text-[var(--muted)]">
+              Контакты доступны после входа.{" "}
+              <Link href="/login" className="font-semibold text-[var(--brand)]">
+                Войти
+              </Link>{" "}
+              или{" "}
+              <Link href="/register" className="font-semibold text-[var(--brand)]">
+                зарегистрироваться
+              </Link>
+              .
+            </p>
+          )}
         </section>
 
         {isAdmin && (

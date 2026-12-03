@@ -42,6 +42,8 @@ export async function GET(
   ].slice(0, 5);
 
   return NextResponse.json({
-    items: picked.map((item) => serializeListing(item)),
+    items: picked.map((item) => serializeListing(item, Boolean(session))),
+  }, {
+    headers: session ? { "Cache-Control": "private, no-store" } : undefined,
   });
 }
