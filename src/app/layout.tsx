@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Source_Serif_4 } from "next/font/google";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Header } from "@/components/Header";
+import { LEGAL_CONTACT_EMAIL, LEGAL_CONTACT_TELEGRAM } from "@/lib/legal";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -66,7 +68,34 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <main className="flex-1 py-6">{children}</main>
         <footer className="border-t border-[var(--line)] py-5 text-center text-sm text-[var(--muted)]">
-          LeadsBuySell · маркетплейс спроса и предложения лидов
+          <div className="container space-y-3">
+            <p>LeadsBuySell · маркетплейс спроса и предложения лидов</p>
+            <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
+              <span>Связаться с администрацией:</span>
+              <a
+                href={`mailto:${LEGAL_CONTACT_EMAIL}`}
+                className="hover:text-[var(--brand)]"
+              >
+                {LEGAL_CONTACT_EMAIL}
+              </a>
+              <a
+                href={LEGAL_CONTACT_TELEGRAM}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[var(--brand)]"
+              >
+                Telegram
+              </a>
+            </div>
+            <nav aria-label="Правовая информация" className="flex flex-wrap justify-center gap-x-5 gap-y-2">
+              <Link href="/terms" className="hover:text-[var(--brand)]">
+                Пользовательское соглашение
+              </Link>
+              <Link href="/privacy" className="hover:text-[var(--brand)]">
+                Политика конфиденциальности
+              </Link>
+            </nav>
+          </div>
         </footer>
       </body>
     </html>

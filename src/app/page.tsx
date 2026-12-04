@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Analytics } from "@/components/Analytics";
 import { ListingFeed } from "@/components/ListingFeed";
@@ -30,8 +31,16 @@ export default function HomePage() {
 
 async function HomeContent() {
   await connection();
+  const activeListingWhere = { status: "approved" as const, isPaused: false };
   const [categories, paidPlacementResult, session] = await Promise.all([
-    prisma.category.findMany({ orderBy: { name: "asc" } }),
+    prisma.category.findMany({
+      orderBy: { name: "asc" },
+      include: {
+        _count: {
+          select: { listings: { where: activeListingWhere } },
+        },
+      },
+    }),
     queryListings({
       status: "approved",
       isPaused: false,
@@ -41,6 +50,9 @@ async function HomeContent() {
     getSession(),
   ]);
   const isAdmin = session?.role === "admin";
+  const categoriesWithListings = categories.filter(
+    (category) => category._count.listings > 0,
+  );
   const paidListings = paidPlacementResult.items.map((listing) => ({
     ...listing,
     createdAt: listing.createdAt.toISOString(),
@@ -67,6 +79,33 @@ async function HomeContent() {
           связывайтесь с авторами напрямую.
         </p>
       </section>
+
+      {categoriesWithListings.length > 0 && (
+        <section aria-labelledby="categories-heading" className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2
+              id="categories-heading"
+              className="font-[family-name:var(--font-fraunces)] text-2xl"
+            >
+              Категории с объявлениями
+            </h2>
+            <span className="text-sm text-[var(--muted)]">
+              Выберите интересующий раздел
+            </span>
+          </div>
+          <nav aria-label="Категории объявлений" className="flex flex-wrap gap-2">
+            {categoriesWithListings.map((category) => (
+              <Link
+                key={category.id}
+                href={`/categories/${category.slug}`}
+                className="chip transition hover:border-[var(--brand)] hover:text-[var(--brand)]"
+              >
+                {category.name} · {category._count.listings}
+              </Link>
+            ))}
+          </nav>
+        </section>
+      )}
 
       <section
         aria-labelledby="paid-ads-heading"

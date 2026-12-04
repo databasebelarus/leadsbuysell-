@@ -5,6 +5,9 @@ export const registerSchema = z.object({
   name: z.string().trim().min(2, "Имя слишком короткое").max(100),
   email: z.string().trim().email("Некорректный email").max(255),
   password: z.string().min(6, "Минимум 6 символов").max(100),
+  legalAccepted: z
+    .boolean()
+    .refine((accepted) => accepted, "Примите пользовательское соглашение"),
 });
 
 export const loginSchema = z.object({

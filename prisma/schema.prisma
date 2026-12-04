@@ -31,6 +31,8 @@ model User {
   role                    Role                     @default(user)
   isBlocked               Boolean                  @default(false) @map("is_blocked")
   createdAt               DateTime                 @default(now()) @map("created_at")
+  legalAcceptedAt         DateTime?                @map("legal_accepted_at") @db.DateTime(3)
+  legalDocumentsVersion   String?                  @map("legal_documents_version") @db.VarChar(20)
   emailVerifiedAt         DateTime?                @map("email_verified_at") @db.DateTime(3)
   verificationEmailSentAt DateTime?                @map("verification_email_sent_at") @db.DateTime(3)
   listings                Listing[]

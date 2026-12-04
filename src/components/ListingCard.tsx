@@ -25,54 +25,58 @@ export function ListingCard({
           : "hover:border-[#b9cbc2]"
       }`}
     >
-      <Link
-        href={`/listings/${listing.id}`}
-        className={`block ${compact ? "p-3" : "p-4"}`}
-      >
+      <div className={compact ? "p-3" : "p-4"}>
         <div
           className={`flex flex-wrap items-center ${
             compact ? "mb-2 gap-1.5" : "mb-3 gap-2"
           }`}
         >
           <TypeBadge type={listing.type} />
-          <span className="chip">{listing.category.name}</span>
+          <Link
+            href={`/categories/${listing.category.slug}`}
+            className="chip transition hover:border-[var(--brand)] hover:text-[var(--brand)]"
+          >
+            {listing.category.name}
+          </Link>
           {listing.isPaidPlacement && showPaidPlacementBadge && (
             <span className="chip text-[var(--brand)]">Реклама</span>
           )}
         </div>
-        <h3
-          className={`font-[family-name:var(--font-fraunces)] leading-snug ${
-            compact ? "mb-1.5 text-lg" : "mb-2 text-xl"
-          }`}
-        >
-          {listing.title}
-        </h3>
-        <p
-          className={`text-sm leading-relaxed text-[var(--muted)] ${
-            compact ? "mb-2 line-clamp-2" : "mb-3 line-clamp-3"
-          }`}
-        >
-          {listing.description}
-        </p>
-        <div
-          className={`flex flex-wrap gap-1.5 ${
-            compact ? "mb-2" : "mb-3"
-          }`}
-        >
-          {listing.locations.slice(0, 3).map((loc) => (
-            <span key={loc} className="chip">
-              {loc}
-            </span>
-          ))}
-          {listing.locations.length > 3 && (
-            <span className="chip">+{listing.locations.length - 3}</span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-          <span>{listing.user.name}</span>
-          <span>{formatDate(listing.createdAt)}</span>
-        </div>
-      </Link>
+        <Link href={`/listings/${listing.id}`} className="block">
+          <h3
+            className={`font-[family-name:var(--font-fraunces)] leading-snug ${
+              compact ? "mb-1.5 text-lg" : "mb-2 text-xl"
+            }`}
+          >
+            {listing.title}
+          </h3>
+          <p
+            className={`text-sm leading-relaxed text-[var(--muted)] ${
+              compact ? "mb-2 line-clamp-2" : "mb-3 line-clamp-3"
+            }`}
+          >
+            {listing.description}
+          </p>
+          <div
+            className={`flex flex-wrap gap-1.5 ${
+              compact ? "mb-2" : "mb-3"
+            }`}
+          >
+            {listing.locations.slice(0, 3).map((loc) => (
+              <span key={loc} className="chip">
+                {loc}
+              </span>
+            ))}
+            {listing.locations.length > 3 && (
+              <span className="chip">+{listing.locations.length - 3}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+            <span>{listing.user.name}</span>
+            <span>{formatDate(listing.createdAt)}</span>
+          </div>
+        </Link>
+      </div>
       {isAdmin && (
         <AdminListingControls
           listingId={listing.id}

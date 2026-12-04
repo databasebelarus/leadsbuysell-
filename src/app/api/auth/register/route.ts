@@ -12,6 +12,7 @@ import {
   sendEmailVerification,
 } from "@/lib/email-verification";
 import { cleanupExpiredUnverifiedAccounts } from "@/lib/unverified-account-cleanup";
+import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
         email,
         passwordHash: await hashPassword(password),
         verificationEmailSentAt: now,
+        legalAcceptedAt: now,
+        legalDocumentsVersion: LEGAL_DOCUMENTS_VERSION,
       },
       select: { id: true },
     });

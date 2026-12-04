@@ -146,9 +146,18 @@ async function ListingDetailContent({
         />
       )}
       <ListingViewTracker listingId={listing.id} />
-      <Link href="/" className="text-sm font-semibold text-[var(--brand)]">
-        ← К каталогу
-      </Link>
+      <nav aria-label="Хлебные крошки" className="flex flex-wrap gap-2 text-sm">
+        <Link href="/" className="font-semibold text-[var(--brand)]">
+          Каталог
+        </Link>
+        <span aria-hidden="true">/</span>
+        <Link
+          href={`/categories/${listing.category.slug}`}
+          className="font-semibold text-[var(--brand)]"
+        >
+          {listing.category.name}
+        </Link>
+      </nav>
 
       <article className="card-surface space-y-5 p-5">
         <div className="flex flex-wrap gap-2">

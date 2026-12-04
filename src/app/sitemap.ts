@@ -6,14 +6,27 @@ import { SITE_URL } from "@/lib/site";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
 
-  const listings = await prisma.listing.findMany({
-    where: { status: "approved", isPaused: false },
-    select: { id: true, updatedAt: true },
-    orderBy: { id: "asc" },
-  });
+  const publicListingWhere = { status: "approved" as const, isPaused: false };
+  const [categories, listings] = await Promise.all([
+    prisma.category.findMany({
+      where: { listings: { some: publicListingWhere } },
+      select: { slug: true },
+      orderBy: { slug: "asc" },
+    }),
+    prisma.listing.findMany({
+      where: publicListingWhere,
+      select: { id: true, updatedAt: true },
+      orderBy: { id: "asc" },
+    }),
+  ]);
 
   return [
     { url: new URL("/", SITE_URL).toString() },
+    { url: new URL("/terms", SITE_URL).toString() },
+    { url: new URL("/privacy", SITE_URL).toString() },
+    ...categories.map((category) => ({
+      url: new URL(`/categories/${category.slug}`, SITE_URL).toString(),
+    })),
     ...listings.map((listing) => ({
       url: new URL(`/listings/${listing.id}`, SITE_URL).toString(),
       lastModified: listing.updatedAt,

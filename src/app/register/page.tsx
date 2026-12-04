@@ -9,6 +9,7 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -21,7 +22,7 @@ export default function RegisterPage() {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, legalAccepted }),
         signal: AbortSignal.timeout(20_000),
       });
       const data: unknown = await response.json().catch(() => null);
@@ -108,6 +109,26 @@ export default function RegisterPage() {
             minLength={6}
           />
         </div>
+        <label className="flex items-start gap-2 text-sm text-[var(--muted)]">
+          <input
+            type="checkbox"
+            checked={legalAccepted}
+            onChange={(event) => setLegalAccepted(event.target.checked)}
+            required
+            className="mt-1"
+          />
+          <span>
+            Я принимаю{" "}
+            <Link href="/terms" className="font-semibold text-[var(--brand)]">
+              пользовательское соглашение
+            </Link>{" "}
+            и подтверждаю, что ознакомился(-ась) с{" "}
+            <Link href="/privacy" className="font-semibold text-[var(--brand)]">
+              политикой конфиденциальности
+            </Link>
+            .
+          </span>
+        </label>
         {error && (
           <p className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
             {error}
