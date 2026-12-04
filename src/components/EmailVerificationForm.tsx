@@ -118,7 +118,7 @@ export function EmailVerificationForm({
                 : token
                   ? "Нажмите кнопку ниже, чтобы подтвердить адрес электронной почты и войти в аккаунт."
                   : initialEmail
-                    ? "Мы отправили ссылку для подтверждения на этот адрес:"
+                    ? "Подтвердите email по ссылке из письма. Если письма нет, запросите новую ссылку на этот же адрес ниже."
                     : "Введите адрес электронной почты, указанный при регистрации, чтобы получить ссылку."}
             </p>
             {initialEmail && (
@@ -161,27 +161,37 @@ export function EmailVerificationForm({
           <div className="space-y-1">
             <h2 className="font-semibold">Не нашли письмо?</h2>
             <p className="text-sm leading-relaxed text-[var(--muted)]">
-              Проверьте папку «Спам» или отправьте новую ссылку.
+              {initialEmail
+                ? "Проверьте папку «Спам». Новая ссылка будет отправлена на адрес, указанный выше."
+                : "Введите email, который использовали при регистрации. Эта форма не меняет адрес аккаунта."}
             </p>
           </div>
-          <div className="field">
-            <label htmlFor="verification-email">Адрес электронной почты</label>
-            <input
-              id="verification-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              disabled={loading}
-              required
-            />
-          </div>
+          {!initialEmail && (
+            <div className="field">
+              <label htmlFor="verification-email">
+                Адрес электронной почты аккаунта
+              </label>
+              <input
+                id="verification-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                disabled={loading}
+                required
+              />
+            </div>
+          )}
           <button
             type="submit"
             className="btn btn-secondary w-full"
             disabled={loading}
           >
-            {loading ? "Отправляем…" : "Отправить новую ссылку"}
+            {loading
+              ? "Отправляем…"
+              : initialEmail
+                ? "Отправить ссылку ещё раз"
+                : "Отправить новую ссылку"}
           </button>
         </form>
 
