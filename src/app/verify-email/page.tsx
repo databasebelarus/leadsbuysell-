@@ -17,9 +17,13 @@ export default function VerifyEmailPage({
   searchParams,
 }: VerifyEmailPageProps) {
   return (
-    <div className="container max-w-md">
+    <div className="container max-w-lg py-3 sm:py-8">
       <Suspense
-        fallback={<p className="card-surface p-5">Загружаем подтверждение…</p>}
+        fallback={
+          <p className="card-surface p-5 text-sm text-[var(--muted)]">
+            Загружаем подтверждение…
+          </p>
+        }
       >
         <EmailVerificationContent searchParams={searchParams} />
       </Suspense>
