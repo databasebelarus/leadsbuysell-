@@ -11,11 +11,15 @@ export function AdminListingControls({
   status,
   isPaused,
   onChanged,
+  compact = false,
+  deleteLabel = "Удалить объявление",
 }: {
   listingId: number;
   status: Listing["status"];
   isPaused: boolean;
   onChanged?: () => void;
+  compact?: boolean;
+  deleteLabel?: string;
 }) {
   const router = useRouter();
   const [busyAction, setBusyAction] = useState<Action | null>(null);
@@ -71,7 +75,13 @@ export function AdminListingControls({
   }
 
   return (
-    <div className="space-y-2 border-t border-[var(--line)] px-4 py-3">
+    <div
+      className={
+        compact
+          ? "space-y-2"
+          : "space-y-2 border-t border-[var(--line)] px-4 py-3"
+      }
+    >
       {error && (
         <p role="alert" className="text-sm text-[var(--danger)]">
           {error}
@@ -94,7 +104,7 @@ export function AdminListingControls({
           onClick={deleteListing}
           disabled={busyAction !== null}
         >
-          {busyAction === "delete" ? "Удаляем…" : "Удалить объявление"}
+          {busyAction === "delete" ? "Удаляем…" : deleteLabel}
         </button>
       </div>
     </div>

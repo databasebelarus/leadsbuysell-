@@ -18,8 +18,12 @@ type ListingWithContacts = {
   contactPhone: string | null;
   contactViber: string | null;
   contactWhatsapp: string | null;
+  lastRefreshedAt: Date;
 };
-type ListingContactKeys = Exclude<keyof ListingWithContacts, "locations">;
+type ListingContactKeys = Exclude<
+  keyof ListingWithContacts,
+  "locations" | "lastRefreshedAt"
+>;
 
 export function serializeListing<T extends ListingWithContacts>(
   listing: T,
@@ -27,13 +31,24 @@ export function serializeListing<T extends ListingWithContacts>(
 ): Omit<T, keyof ListingWithContacts> &
   { locations: string[] } &
   Pick<ListingWithContacts, ListingContactKeys> {
+  const {
+    locations,
+    contactTelegram,
+    contactPhone,
+    contactViber,
+    contactWhatsapp,
+    lastRefreshedAt,
+    ...publicListing
+  } = listing;
+  void lastRefreshedAt;
+
   return {
-    ...listing,
-    locations: parseLocations(listing.locations),
-    contactTelegram: includeContacts ? listing.contactTelegram : null,
-    contactPhone: includeContacts ? listing.contactPhone : null,
-    contactViber: includeContacts ? listing.contactViber : null,
-    contactWhatsapp: includeContacts ? listing.contactWhatsapp : null,
+    ...publicListing,
+    locations: parseLocations(locations),
+    contactTelegram: includeContacts ? contactTelegram : null,
+    contactPhone: includeContacts ? contactPhone : null,
+    contactViber: includeContacts ? contactViber : null,
+    contactWhatsapp: includeContacts ? contactWhatsapp : null,
   };
 }
 
@@ -81,7 +96,7 @@ export async function queryListings(filters: ListFilters) {
     prisma.listing.findMany({
       where,
       include: listingPublicInclude,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy: [{ bumpedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       skip: fetchSkip,
       take: fetchTake,
     }),
@@ -102,7 +117,11 @@ export async function queryListings(filters: ListFilters) {
         ? await prisma.listing.findMany({
             where,
             select: { id: true, locations: true },
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            orderBy: [
+              { bumpedAt: "desc" },
+              { createdAt: "desc" },
+              { id: "desc" },
+            ],
           })
         : filtered.map((f) => ({ id: f.id, locations: f.locations }));
 

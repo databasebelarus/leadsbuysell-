@@ -21,6 +21,12 @@ export async function POST(request: Request) {
 
     if (!verificationToken || verificationToken.expiresAt <= now) return null;
 
+    const account = await transaction.user.findUnique({
+      where: { id: verificationToken.userId },
+      select: { isBlocked: true },
+    });
+    if (!account || account.isBlocked) return null;
+
     const deleted = await transaction.emailVerificationToken.deleteMany({
       where: {
         id: verificationToken.id,

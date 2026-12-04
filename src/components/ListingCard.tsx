@@ -9,11 +9,13 @@ export function ListingCard({
   isAdmin = false,
   onAdminAction,
   compact = false,
+  showPaidPlacementBadge = true,
 }: {
   listing: Listing;
   isAdmin?: boolean;
   onAdminAction?: () => void;
   compact?: boolean;
+  showPaidPlacementBadge?: boolean;
 }) {
   return (
     <article
@@ -34,7 +36,7 @@ export function ListingCard({
         >
           <TypeBadge type={listing.type} />
           <span className="chip">{listing.category.name}</span>
-          {listing.isPaidPlacement && (
+          {listing.isPaidPlacement && showPaidPlacementBadge && (
             <span className="chip text-[var(--brand)]">Реклама</span>
           )}
         </div>

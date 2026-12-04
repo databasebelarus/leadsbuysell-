@@ -15,9 +15,9 @@ const display = Source_Serif_4({
   subsets: ["latin", "cyrillic"],
 });
 
-const siteTitle = "LeadsBuySell — покупка и продажа B2B-лидов";
+const siteTitle = "LeadsBuySell — покупка и продажа лидов";
 const siteDescription =
-  "Находите и публикуйте B2B-лиды: объявления «Куплю» и «Продам», поиск по категориям и географии.";
+  "Площадка для покупки и продажи лидов: публикуйте объявления, находите предложения по категориям и географии и связывайтесь с авторами.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

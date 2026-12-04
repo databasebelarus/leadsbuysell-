@@ -45,13 +45,14 @@ async function HomeContent() {
     ...listing,
     createdAt: listing.createdAt.toISOString(),
     updatedAt: listing.updatedAt.toISOString(),
+    bumpedAt: listing.bumpedAt?.toISOString() ?? null,
   }));
 
   return (
     <div className="container space-y-6">
       <Analytics
         pagePath="/"
-        pageTitle="LeadsBuySell — покупка и продажа B2B-лидов"
+        pageTitle="LeadsBuySell — покупка и продажа лидов"
       />
       <section className="rise-in space-y-3 pt-2">
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">
@@ -61,8 +62,9 @@ async function HomeContent() {
           Куплю и продам лиды — в одном каталоге
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-[var(--muted)] sm:text-lg">
-          Одобренные объявления с фильтрами по типу, категории и геопозиции.
-          Прокручивайте ленту — следующие карточки подгрузятся сами.
+          LeadsBuySell — площадка для покупки и продажи лидов. Публикуйте
+          объявления, находите предложения по категориям и географии и
+          связывайтесь с авторами напрямую.
         </p>
       </section>
 
@@ -81,12 +83,7 @@ async function HomeContent() {
             >
               Рекламные объявления
             </h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
-              Одобренные объявления, выбранные администратором для платного
-              размещения. Оплата пока не подключена.
-            </p>
           </div>
-          <span className="chip">Реклама</span>
         </div>
 
         {paidListings.length > 0 ? (
@@ -97,6 +94,7 @@ async function HomeContent() {
                 listing={listing}
                 isAdmin={isAdmin}
                 compact
+                showPaidPlacementBadge={false}
               />
             ))}
           </div>

@@ -20,6 +20,7 @@ export type Listing = {
   status: "pending" | "approved" | "rejected";
   isPaused: boolean;
   isPaidPlacement: boolean;
+  bumpedAt: string | null;
   viewCount: number;
   rejectionReason: string | null;
   createdAt: string;

@@ -10,6 +10,7 @@ export async function cleanupExpiredUnverifiedAccounts(
   const where: Prisma.UserWhereInput = {
     ...(email ? { email } : {}),
     role: "user",
+    isBlocked: false,
     emailVerifiedAt: null,
     createdAt: {
       lt: new Date(now.getTime() - UNVERIFIED_ACCOUNT_RETENTION_MS),

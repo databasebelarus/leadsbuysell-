@@ -6,6 +6,7 @@ import { Analytics } from "@/components/Analytics";
 import { AdminListingControls } from "@/components/AdminListingControls";
 import { ContactButtons } from "@/components/ContactButtons";
 import { ListingCard } from "@/components/ListingCard";
+import { ListingDisclaimer } from "@/components/ListingDisclaimer";
 import { ListingViewTracker } from "@/components/ListingViewTracker";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { getSession } from "@/lib/auth";
@@ -220,6 +221,7 @@ async function ListingDetailContent({
             isPaused={listing.isPaused}
           />
         )}
+        <ListingDisclaimer />
       </article>
 
       {similar.length > 0 && (

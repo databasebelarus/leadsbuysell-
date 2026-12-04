@@ -12,11 +12,18 @@ export async function GET(request: Request) {
     | "approved"
     | "rejected"
     | null;
+  const isPausedParam = searchParams.get("isPaused");
   const limit = Number(searchParams.get("limit") ?? 50);
   const offset = Number(searchParams.get("offset") ?? 0);
 
   const result = await queryListings({
     status: status ?? undefined,
+    isPaused:
+      isPausedParam === "true"
+        ? true
+        : isPausedParam === "false"
+          ? false
+          : undefined,
     limit: Number.isFinite(limit) ? limit : 50,
     offset: Number.isFinite(offset) ? offset : 0,
   });

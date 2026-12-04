@@ -23,6 +23,15 @@ export async function POST(request: Request) {
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
     return unauthorized("Неверный email или пароль");
   }
+  if (user.isBlocked) {
+    return NextResponse.json(
+      {
+        error: "Аккаунт заблокирован. Обратитесь в службу поддержки.",
+        code: "ACCOUNT_BLOCKED",
+      },
+      { status: 403 },
+    );
+  }
   if (!user.emailVerifiedAt) {
     return NextResponse.json(
       {

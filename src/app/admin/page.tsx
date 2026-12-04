@@ -1,12 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { formatDate } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
-type Tab = "listings-pending" | "listings-all" | "categories";
+type Tab = "listings-pending" | "listings-all" | "categories" | "users";
+type AdminUser = {
+  id: number;
+  name: string;
+  email: string;
+  isBlocked: boolean;
+  createdAt: string;
+  emailVerifiedAt: string | null;
+  _count: { listings: number };
+};
+
+const USERS_PAGE_SIZE = 50;
 
 export default function AdminPage() {
   const router = useRouter();
@@ -15,10 +28,41 @@ export default function AdminPage() {
   const [pending, setPending] = useState<Listing[]>([]);
   const [allListings, setAllListings] = useState<Listing[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [activeListingsTotal, setActiveListingsTotal] = useState(0);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [usersTotal, setUsersTotal] = useState(0);
+  const [usersPage, setUsersPage] = useState(0);
+  const [userSearch, setUserSearch] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [updatingPlacementId, setUpdatingPlacementId] = useState<number | null>(null);
+  const [updatingPlacementId, setUpdatingPlacementId] = useState<number | null>(
+    null,
+  );
+  const [updatingUserId, setUpdatingUserId] = useState<number | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<number | null>(null);
+
+  const reloadUsers = useCallback(async () => {
+    const params = new URLSearchParams({
+      limit: String(USERS_PAGE_SIZE),
+      offset: String(usersPage * USERS_PAGE_SIZE),
+      search: userSearch,
+    });
+    try {
+      const response = await fetch(`/api/admin/users?${params}`);
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || "Не удалось загрузить пользователей");
+        return;
+      }
+      setUsers(data.users ?? []);
+      setUsersTotal(data.total ?? 0);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Не удалось загрузить пользователей",
+      );
+    }
+  }, [userSearch, usersPage]);
 
   const reload = useCallback(async () => {
     const me = await fetch("/api/auth/me").then((r) => r.json());
@@ -28,13 +72,17 @@ export default function AdminPage() {
     }
     setUser(me.user);
 
-    const [p, a, c] = await Promise.all([
+    const [p, a, active, c] = await Promise.all([
       fetch("/api/admin/listings?status=pending&limit=50").then((res) => res.json()),
       fetch("/api/admin/listings?limit=50").then((res) => res.json()),
+      fetch(
+        "/api/admin/listings?status=approved&isPaused=false&limit=1",
+      ).then((res) => res.json()),
       fetch("/api/categories").then((res) => res.json()),
     ]);
     setPending(p.items ?? []);
     setAllListings(a.items ?? []);
+    setActiveListingsTotal(active.total ?? 0);
     setCategories(c.categories ?? []);
     setLoading(false);
   }, [router]);
@@ -42,6 +90,12 @@ export default function AdminPage() {
   useEffect(() => {
     void Promise.resolve().then(reload);
   }, [reload]);
+
+  useEffect(() => {
+    if (user?.role === "admin") {
+      void Promise.resolve().then(reloadUsers);
+    }
+  }, [reloadUsers, user]);
 
   async function moderateListing(id: number, status: "approved" | "rejected") {
     let rejectionReason: string | null = null;
@@ -148,6 +202,76 @@ export default function AdminPage() {
     await reload();
   }
 
+  async function setUserBlocked(target: AdminUser) {
+    const isBlocked = !target.isBlocked;
+    const action = isBlocked ? "Заблокировать" : "Разблокировать";
+    const details = isBlocked
+      ? "Пользователь потеряет доступ к аккаунту, объявления останутся на сайте."
+      : "Пользователь снова сможет войти в аккаунт.";
+    if (!confirm(`${action} аккаунт ${target.email}?\n\n${details}`)) return;
+
+    setError("");
+    setUpdatingUserId(target.id);
+    try {
+      const res = await fetch(`/api/admin/users/${target.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isBlocked }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Не удалось изменить статус пользователя");
+        return;
+      }
+      await reloadUsers();
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Не удалось изменить статус пользователя",
+      );
+    } finally {
+      setUpdatingUserId(null);
+    }
+  }
+
+  async function deleteUser(target: AdminUser) {
+    const plural = new Intl.PluralRules("ru-RU").select(target._count.listings);
+    const listingWord =
+      plural === "one"
+        ? "объявление"
+        : plural === "few"
+          ? "объявления"
+          : "объявлений";
+    if (
+      !confirm(
+        `Удалить аккаунт ${target.email}?\n\nАккаунт и ${target._count.listings} ${listingWord} будут удалены без возможности восстановления.`,
+      )
+    ) {
+      return;
+    }
+
+    setError("");
+    setDeletingUserId(target.id);
+    try {
+      const res = await fetch(`/api/admin/users/${target.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Не удалось удалить пользователя");
+        return;
+      }
+      await reloadUsers();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Не удалось удалить пользователя",
+      );
+    } finally {
+      setDeletingUserId(null);
+    }
+  }
+
   if (loading) {
     return (
       <div className="container">
@@ -165,6 +289,9 @@ export default function AdminPage() {
         <p className="mt-1 text-[var(--muted)]">
           {user?.name} · модерация объявлений и категорий
         </p>
+        <p className="mt-1 text-sm font-medium">
+          Активных объявлений в базе: {activeListingsTotal}
+        </p>
       </section>
 
       <div className="flex flex-wrap gap-2">
@@ -173,6 +300,7 @@ export default function AdminPage() {
             ["listings-pending", "Очередь объявлений"],
             ["listings-all", "Все объявления"],
             ["categories", "Категории"],
+            ["users", "Пользователи"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -237,6 +365,7 @@ export default function AdminPage() {
                   : undefined
               }
               onDelete={() => void deleteListing(listing.id)}
+              onBumped={() => void reload()}
             />
           ))}
         </div>
@@ -289,6 +418,128 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      {tab === "users" && (
+        <section className="space-y-4">
+          <input
+            type="search"
+            className="min-h-11 w-full rounded-xl border border-[var(--line)] px-3 sm:max-w-md"
+            value={userSearch}
+            onChange={(e) => {
+              setUserSearch(e.target.value);
+              setUsersPage(0);
+            }}
+            placeholder="Найти по имени или email"
+            aria-label="Поиск пользователей"
+          />
+          <div className="card-surface overflow-x-auto">
+            <table className="w-full min-w-[850px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                  <th className="p-3 font-medium">Пользователь</th>
+                  <th className="p-3 font-medium">Регистрация</th>
+                  <th className="p-3 font-medium">Email</th>
+                  <th className="p-3 font-medium">Объявления</th>
+                  <th className="p-3 font-medium">Статус</th>
+                  <th className="p-3 font-medium">Действие</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((account) => (
+                  <tr key={account.id} className="border-b border-[var(--line)] last:border-0">
+                    <td className="p-3">
+                      <Link
+                        href={`/admin/users/${account.id}`}
+                        prefetch={true}
+                        className="font-semibold hover:underline"
+                      >
+                        {account.name}
+                      </Link>
+                      <p className="text-xs text-[var(--muted)]">
+                        <Link
+                          href={`/admin/users/${account.id}`}
+                          prefetch={true}
+                          className="hover:underline"
+                        >
+                          {account.email}
+                        </Link>
+                      </p>
+                    </td>
+                    <td className="p-3 whitespace-nowrap">{formatDate(account.createdAt)}</td>
+                    <td className="p-3">{account.emailVerifiedAt ? "Подтверждён" : "Не подтверждён"}</td>
+                    <td className="p-3">{account._count.listings}</td>
+                    <td className="p-3">
+                      <span className="chip">
+                        {account.isBlocked ? "Заблокирован" : "Активен"}
+                      </span>
+                    </td>
+                    <td className="p-3">
+                      <button
+                        type="button"
+                        className={`btn ${account.isBlocked ? "btn-secondary" : "btn-danger"}`}
+                        onClick={() => void setUserBlocked(account)}
+                        disabled={
+                          updatingUserId === account.id ||
+                          deletingUserId === account.id
+                        }
+                      >
+                        {updatingUserId === account.id
+                          ? "Сохраняем…"
+                          : account.isBlocked
+                            ? "Разблокировать"
+                            : "Заблокировать"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger ml-2"
+                        onClick={() => void deleteUser(account)}
+                        disabled={
+                          updatingUserId === account.id ||
+                          deletingUserId === account.id
+                        }
+                      >
+                        {deletingUserId === account.id
+                          ? "Удаляем…"
+                          : "Удалить"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {!users.length && (
+                  <tr>
+                    <td colSpan={6} className="p-5 text-center text-[var(--muted)]">
+                      Пользователи не найдены
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-[var(--muted)]">
+              Всего пользователей: {usersTotal}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setUsersPage((page) => Math.max(0, page - 1))}
+                disabled={usersPage === 0}
+              >
+                Назад
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setUsersPage((page) => page + 1)}
+                disabled={(usersPage + 1) * USERS_PAGE_SIZE >= usersTotal}
+              >
+                Далее
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -302,6 +553,7 @@ function AdminListingCard({
   isPaidPlacement,
   isUpdatingPlacement,
   onTogglePaidPlacement,
+  onBumped,
   rejectLabel = "Отклонить",
 }: {
   listing: Listing;
@@ -312,6 +564,7 @@ function AdminListingCard({
   isPaidPlacement?: boolean;
   isUpdatingPlacement?: boolean;
   onTogglePaidPlacement?: () => void;
+  onBumped?: () => void;
   rejectLabel?: string;
 }) {
   return (
@@ -367,6 +620,16 @@ function AdminListingCard({
                 : "Разместить в рекламном блоке"}
           </button>
         )}
+        {listing.status === "approved" &&
+          !listing.isPaused &&
+          onBumped && (
+            <ListingBumpControl
+              listingId={listing.id}
+              bumpedAt={listing.bumpedAt}
+              isAdmin
+              onBumped={onBumped}
+            />
+          )}
         <button type="button" className="btn btn-danger" onClick={onDelete}>
           Удалить
         </button>

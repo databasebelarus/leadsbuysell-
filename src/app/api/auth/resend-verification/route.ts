@@ -52,10 +52,11 @@ export async function POST(request: Request) {
       email: true,
       emailVerifiedAt: true,
       createdAt: true,
+      isBlocked: true,
     },
   });
 
-  if (!user || user.emailVerifiedAt) {
+  if (!user || user.emailVerifiedAt || user.isBlocked) {
     return NextResponse.json(GENERIC_RESPONSE);
   }
 
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
       where: {
         id: user.id,
         emailVerifiedAt: null,
+        isBlocked: false,
         OR: [
           { verificationEmailSentAt: null },
           { verificationEmailSentAt: { lt: cutoff } },

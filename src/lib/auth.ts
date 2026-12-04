@@ -85,7 +85,11 @@ export async function getSession(): Promise<SessionUser | null> {
   if (!session) return null;
 
   const user = await prisma.user.findUnique({
-    where: { id: session.id, emailVerifiedAt: { not: null } },
+    where: {
+      id: session.id,
+      emailVerifiedAt: { not: null },
+      isBlocked: false,
+    },
     select: { id: true, email: true, name: true, role: true },
   });
   return user;

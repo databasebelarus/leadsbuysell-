@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AdminListingControls } from "@/components/AdminListingControls";
 import { ListingCard } from "@/components/ListingCard";
+import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { ListingPauseControl } from "@/components/ListingPauseControl";
 import { ListingForm } from "@/components/ListingForm";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
@@ -141,6 +142,14 @@ export default function DashboardPage() {
                 {formatDate(listing.createdAt)} · Просмотров: {listing.viewCount}
               </p>
               <div className="flex flex-wrap gap-2">
+                {listing.status === "approved" && !listing.isPaused && (
+                  <ListingBumpControl
+                    listingId={listing.id}
+                    bumpedAt={listing.bumpedAt}
+                    isAdmin={user?.role === "admin"}
+                    onBumped={() => void reload()}
+                  />
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary"
