@@ -35,6 +35,7 @@ model User {
   listings                Listing[]
   emailVerificationTokens EmailVerificationToken[]
 
+  @@index([emailVerifiedAt, createdAt], map: "users_email_verified_at_created_at_idx")
   @@map("users")
 }
 

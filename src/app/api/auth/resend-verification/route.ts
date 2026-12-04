@@ -12,6 +12,10 @@ import {
   hashEmailVerificationToken,
   sendEmailVerification,
 } from "@/lib/email-verification";
+import {
+  cleanupExpiredUnverifiedAccounts,
+  UNVERIFIED_ACCOUNT_RETENTION_MS,
+} from "@/lib/unverified-account-cleanup";
 
 const GENERIC_RESPONSE = {
   message:
@@ -39,12 +43,15 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
+  const now = new Date();
+  await cleanupExpiredUnverifiedAccounts(email, now);
   const user = await prisma.user.findUnique({
     where: { email },
     select: {
       id: true,
       email: true,
       emailVerifiedAt: true,
+      createdAt: true,
     },
   });
 
@@ -52,7 +59,12 @@ export async function POST(request: Request) {
     return NextResponse.json(GENERIC_RESPONSE);
   }
 
-  const now = new Date();
+  if (
+    user.createdAt <= new Date(now.getTime() - UNVERIFIED_ACCOUNT_RETENTION_MS)
+  ) {
+    return NextResponse.json(GENERIC_RESPONSE);
+  }
+
   const cutoff = new Date(now.getTime() - EMAIL_VERIFICATION_RESEND_COOLDOWN_MS);
   const token = createEmailVerificationToken();
   const tokenHash = hashEmailVerificationToken(token);

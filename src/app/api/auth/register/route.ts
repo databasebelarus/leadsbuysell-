@@ -11,6 +11,7 @@ import {
   hashEmailVerificationToken,
   sendEmailVerification,
 } from "@/lib/email-verification";
+import { cleanupExpiredUnverifiedAccounts } from "@/lib/unverified-account-cleanup";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
 
   const { name, password } = parsed.data;
   const email = parsed.data.email.toLowerCase();
+  await cleanupExpiredUnverifiedAccounts(email);
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return badRequest("Email уже зарегистрирован");
