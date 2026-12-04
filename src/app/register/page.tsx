@@ -16,24 +16,57 @@ export default function RegisterPage() {
     e.preventDefault();
     setLoading(true);
     setError("");
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password }),
-    });
-    const data = await res.json();
-    setLoading(false);
-    if (!res.ok) {
-      if (data.emailPending) {
-        router.push(
-          `/verify-email?email=${encodeURIComponent(email)}&send=failed`,
-        );
+
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      const data: unknown = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        if (
+          typeof data === "object" &&
+          data !== null &&
+          "emailPending" in data &&
+          data.emailPending === true
+        ) {
+          router.push(
+            `/verify-email?email=${encodeURIComponent(email)}&send=failed`,
+          );
+          return;
+        }
+
+        const message =
+          typeof data === "object" &&
+          data !== null &&
+          "error" in data &&
+          typeof data.error === "string"
+            ? data.error
+            : "Не удалось создать аккаунт. Попробуйте ещё раз.";
+        setError(message);
         return;
       }
-      setError(data.error || "Ошибка регистрации");
-      return;
+
+      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+    } catch (requestError) {
+      if (
+        requestError instanceof DOMException &&
+        requestError.name === "TimeoutError"
+      ) {
+        setError(
+          "Сервер долго отвечает. Возможно, аккаунт уже создан: попробуйте войти и запросить письмо подтверждения повторно.",
+        );
+      } else {
+        setError(
+          "Не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.",
+        );
+      }
+    } finally {
+      setLoading(false);
     }
-    router.push(`/verify-email?email=${encodeURIComponent(email)}`);
   }
 
   return (
