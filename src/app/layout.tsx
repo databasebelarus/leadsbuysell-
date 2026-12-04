@@ -27,6 +27,14 @@ export const metadata: Metadata = {
   },
   description: siteDescription,
   applicationName: "LeadsBuySell",
+  icons: {
+    icon: [
+      { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
+    ],
+  },
   openGraph: {
     type: "website",
     locale: "ru_RU",
