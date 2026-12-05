@@ -124,7 +124,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--header-bg)] backdrop-blur">
       <div className="container flex min-h-16 items-center justify-between gap-3 py-2">
         <Link href="/" className="flex items-center gap-2">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand)] text-sm font-bold text-[var(--brand-contrast)]">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand)] text-sm font-bold text-[var(--brand-mark)]">
             LBS
           </span>
           <span className="font-[family-name:var(--font-fraunces)] text-lg font-semibold tracking-tight text-[var(--brand-name)]">
