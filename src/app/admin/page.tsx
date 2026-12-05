@@ -693,7 +693,8 @@ function AdminListingCard({
         ))}
       </div>
       <p className="text-xs text-[var(--muted)]">
-        {listing.user.name} · {formatDate(listing.createdAt)}
+        {listing.user.name} · {formatDate(listing.createdAt)} · Просмотров:{" "}
+        {listing.viewCount}
       </p>
       <p className="text-xs text-[var(--muted)]">
         TG: {listing.contactTelegram || "—"} · Tel: {listing.contactPhone || "—"} ·

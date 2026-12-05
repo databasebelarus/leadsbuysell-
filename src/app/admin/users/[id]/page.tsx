@@ -59,6 +59,7 @@ async function AdminUserDetails({
           isPaused: true,
           isPaidPlacement: true,
           bumpedAt: true,
+          viewCount: true,
           locations: true,
           createdAt: true,
           contactTelegram: true,
@@ -122,7 +123,7 @@ async function AdminUserDetails({
               ))}
             </div>
             <p className="text-xs text-[var(--muted)]">
-              {formatDate(listing.createdAt)}
+              {formatDate(listing.createdAt)} · Просмотров: {listing.viewCount}
             </p>
             <p className="text-xs text-[var(--muted)]">
               TG: {listing.contactTelegram || "—"} · Tel:{" "}

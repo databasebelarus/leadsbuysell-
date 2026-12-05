@@ -74,6 +74,7 @@ export function ListingCard({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
             <span>{listing.user.name}</span>
             <span>{formatDate(listing.createdAt)}</span>
+            {isAdmin && <span>Просмотров: {listing.viewCount}</span>}
           </div>
         </Link>
       </div>
