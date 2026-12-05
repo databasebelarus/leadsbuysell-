@@ -69,7 +69,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="flex-1 py-6">{children}</main>
         <footer className="border-t border-[var(--line)] py-5 text-center text-sm text-[var(--muted)]">
           <div className="container space-y-3">
-            <p>LeadsBuySell · маркетплейс спроса и предложения лидов</p>
+            <p>
+              <span className="font-semibold text-[var(--brand-name)]">
+                LeadsBuySell
+              </span>{" "}
+              · маркетплейс спроса и предложения лидов
+            </p>
             <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
               <span>Связаться с администрацией:</span>
               <a

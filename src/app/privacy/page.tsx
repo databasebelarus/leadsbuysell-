@@ -16,7 +16,7 @@ export default function PrivacyPage() {
   return (
     <div className="container max-w-4xl space-y-5">
       <header className="card-surface space-y-3 p-5 sm:p-7">
-        <p className="text-sm font-semibold uppercase tracking-[0.12em] text-[var(--brand)]">
+        <p className="text-sm font-semibold text-[var(--brand-name)]">
           LeadsBuySell
         </p>
         <h1 className="font-[family-name:var(--font-fraunces)] text-3xl sm:text-4xl">

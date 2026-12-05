@@ -127,7 +127,7 @@ export function Header() {
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand)] text-sm font-bold text-[var(--brand-contrast)]">
             LBS
           </span>
-          <span className="font-[family-name:var(--font-fraunces)] text-lg font-semibold tracking-tight">
+          <span className="font-[family-name:var(--font-fraunces)] text-lg font-semibold tracking-tight text-[var(--brand-name)]">
             LeadsBuySell
           </span>
         </Link>

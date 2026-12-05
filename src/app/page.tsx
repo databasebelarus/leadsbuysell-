@@ -67,7 +67,7 @@ async function HomeContent() {
         pageTitle="LeadsBuySell — покупка и продажа лидов"
       />
       <section className="rise-in space-y-3 pt-2">
-        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">
+        <p className="text-sm font-semibold text-[var(--brand-name)]">
           LeadsBuySell
         </p>
         <h1 className="max-w-3xl font-[family-name:var(--font-fraunces)] text-4xl leading-tight sm:text-5xl">
