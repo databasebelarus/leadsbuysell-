@@ -1,0 +1,69 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { CatalogCategoryList } from "@/components/CatalogCategoryList";
+import { prisma } from "@/lib/prisma";
+
+export const metadata: Metadata = {
+  title: "Каталог объявлений",
+  description:
+    "Все разделы LeadsBuySell с количеством актуальных объявлений о покупке и продаже лидов.",
+  alternates: {
+    canonical: "/catalog",
+  },
+};
+
+const activeListingWhere = {
+  status: "approved" as const,
+  isPaused: false,
+};
+
+export default function CatalogPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container">
+          <div className="skeleton h-64 w-full" />
+        </div>
+      }
+    >
+      <CatalogContent />
+    </Suspense>
+  );
+}
+
+async function CatalogContent() {
+  await connection();
+  const categories = await prisma.category.findMany({
+    orderBy: { name: "asc" },
+    include: {
+      _count: {
+        select: { listings: { where: activeListingWhere } },
+      },
+    },
+  });
+
+  return (
+    <div className="container space-y-6">
+      <header className="space-y-3">
+        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">
+          LeadsBuySell
+        </p>
+        <h1 className="font-[family-name:var(--font-fraunces)] text-3xl leading-tight sm:text-4xl">
+          Каталог объявлений
+        </h1>
+        <p className="max-w-3xl leading-relaxed text-[var(--muted)]">
+          Все разделы каталога и количество опубликованных объявлений в каждом.
+        </p>
+      </header>
+      <CatalogCategoryList
+        categories={categories.map((category) => ({
+          id: category.id,
+          name: category.name,
+          slug: category.slug,
+          listingCount: category._count.listings,
+        }))}
+      />
+    </div>
+  );
+}

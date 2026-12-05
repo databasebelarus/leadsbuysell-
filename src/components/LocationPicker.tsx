@@ -31,13 +31,12 @@ export function LocationPicker({ value, onChange }: Props) {
     <div
       className="space-y-3"
       onBlur={(event) => {
-        const nextTarget = event.relatedTarget;
-        if (
-          !(nextTarget instanceof Node) ||
-          !event.currentTarget.contains(nextTarget)
-        ) {
-          setOpen(false);
-        }
+        const container = event.currentTarget;
+        window.setTimeout(() => {
+          if (!container.contains(document.activeElement)) {
+            setOpen(false);
+          }
+        }, 0);
       }}
     >
       <button
@@ -67,19 +66,45 @@ export function LocationPicker({ value, onChange }: Props) {
             className="min-h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3"
           />
           <div className="max-h-56 space-y-1 overflow-y-auto">
-            {options.map((country) => (
-              <label
-                key={country}
-                className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-[var(--hover-bg)]"
-              >
-                <input
-                  type="checkbox"
-                  checked={value.includes(country)}
-                  onChange={() => toggle(country)}
-                />
-                <span>{country}</span>
-              </label>
-            ))}
+            {options.map((country) => {
+              const selected = value.includes(country);
+              return (
+                <button
+                  key={country}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={selected}
+                  onClick={() => toggle(country)}
+                  className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-[var(--hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-5 shrink-0 items-center justify-center rounded border ${
+                      selected
+                        ? "border-[var(--brand)] bg-[var(--brand)] text-white"
+                        : "border-[var(--line)] bg-[var(--bg-elevated)]"
+                    }`}
+                  >
+                    {selected && (
+                      <svg
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        className="size-3"
+                      >
+                        <path
+                          d="m3 8 3 3 7-7"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </span>
+                  <span>{country}</span>
+                </button>
+              );
+            })}
             {!options.length && (
               <p className="p-2 text-sm text-[var(--muted)]">
                 Страна не найдена

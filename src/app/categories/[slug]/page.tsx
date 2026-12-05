@@ -149,7 +149,7 @@ async function CategoryContent({
   return (
     <div className="container space-y-6">
       <nav aria-label="Хлебные крошки" className="flex gap-2 text-sm">
-        <Link href="/" className="font-semibold text-[var(--brand)]">
+        <Link href="/catalog" className="font-semibold text-[var(--brand)]">
           Каталог
         </Link>
         <span aria-hidden="true">/</span>
