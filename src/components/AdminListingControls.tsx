@@ -79,7 +79,7 @@ export function AdminListingControls({
       className={
         compact
           ? "space-y-2"
-          : "space-y-2 border-t border-[var(--line)] px-4 py-3"
+          : "space-y-2 border-t border-[var(--line)] px-2 py-3"
       }
     >
       {error && (
@@ -87,11 +87,11 @@ export function AdminListingControls({
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-nowrap gap-1">
         {status === "approved" && !isPaused && (
           <button
             type="button"
-            className="btn btn-sm btn-secondary"
+            className="btn btn-sm btn-secondary whitespace-nowrap px-2 text-xs"
             onClick={unpublish}
             disabled={busyAction !== null}
           >
@@ -100,7 +100,7 @@ export function AdminListingControls({
         )}
         <button
           type="button"
-          className="btn btn-sm btn-danger"
+          className="btn btn-sm btn-danger whitespace-nowrap px-2 text-xs"
           onClick={deleteListing}
           disabled={busyAction !== null}
         >

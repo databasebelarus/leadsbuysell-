@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
 type Tab = "listings-pending" | "listings-all" | "categories" | "users";
+type AllListingsFilter = "all" | Listing["status"];
 type AdminUser = {
   id: number;
   name: string;
@@ -26,7 +27,15 @@ export default function AdminPage() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [tab, setTab] = useState<Tab>("listings-pending");
   const [pending, setPending] = useState<Listing[]>([]);
+  const [pendingListingsTotal, setPendingListingsTotal] = useState(0);
   const [allListings, setAllListings] = useState<Listing[]>([]);
+  const [allListingsTotal, setAllListingsTotal] = useState(0);
+  const [approvedListings, setApprovedListings] = useState<Listing[]>([]);
+  const [approvedListingsTotal, setApprovedListingsTotal] = useState(0);
+  const [rejectedListings, setRejectedListings] = useState<Listing[]>([]);
+  const [rejectedListingsTotal, setRejectedListingsTotal] = useState(0);
+  const [allListingsFilter, setAllListingsFilter] =
+    useState<AllListingsFilter>("all");
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeListingsTotal, setActiveListingsTotal] = useState(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -72,16 +81,28 @@ export default function AdminPage() {
     }
     setUser(me.user);
 
-    const [p, a, active, c] = await Promise.all([
+    const [p, a, approved, rejected, active, c] = await Promise.all([
       fetch("/api/admin/listings?status=pending&limit=50").then((res) => res.json()),
       fetch("/api/admin/listings?limit=50").then((res) => res.json()),
+      fetch("/api/admin/listings?status=approved&limit=50").then((res) =>
+        res.json(),
+      ),
+      fetch("/api/admin/listings?status=rejected&limit=50").then((res) =>
+        res.json(),
+      ),
       fetch(
         "/api/admin/listings?status=approved&isPaused=false&limit=1",
       ).then((res) => res.json()),
       fetch("/api/categories").then((res) => res.json()),
     ]);
     setPending(p.items ?? []);
+    setPendingListingsTotal(p.total ?? 0);
     setAllListings(a.items ?? []);
+    setAllListingsTotal(a.total ?? 0);
+    setApprovedListings(approved.items ?? []);
+    setApprovedListingsTotal(approved.total ?? 0);
+    setRejectedListings(rejected.items ?? []);
+    setRejectedListingsTotal(rejected.total ?? 0);
     setActiveListingsTotal(active.total ?? 0);
     setCategories(c.categories ?? []);
     setLoading(false);
@@ -96,6 +117,36 @@ export default function AdminPage() {
       void Promise.resolve().then(reloadUsers);
     }
   }, [reloadUsers, user]);
+
+  const allListingsByFilter: Record<AllListingsFilter, Listing[]> = {
+    all: allListings,
+    approved: approvedListings,
+    rejected: rejectedListings,
+    pending,
+  };
+  const filteredAllListings = allListingsByFilter[allListingsFilter];
+  const allListingFilters: {
+    status: AllListingsFilter;
+    label: string;
+    count: number;
+  }[] = [
+    { status: "all", label: "Все объявления", count: allListingsTotal },
+    {
+      status: "approved",
+      label: "Опубликовано",
+      count: approvedListingsTotal,
+    },
+    {
+      status: "rejected",
+      label: "Отклонено",
+      count: rejectedListingsTotal,
+    },
+    {
+      status: "pending",
+      label: "На модерации",
+      count: pendingListingsTotal,
+    },
+  ];
 
   async function moderateListing(id: number, status: "approved" | "rejected") {
     let rejectionReason: string | null = null;
@@ -310,6 +361,17 @@ export default function AdminPage() {
             onClick={() => setTab(key)}
           >
             {label}
+            {key === "listings-pending" && (
+              <span
+                className={`ml-1 inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                  tab === key
+                    ? "bg-white/20"
+                    : "bg-[var(--brand-soft)] text-[var(--brand)]"
+                }`}
+              >
+                {pendingListingsTotal}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -338,36 +400,72 @@ export default function AdminPage() {
       )}
 
       {tab === "listings-all" && (
-        <div className="space-y-3">
-          {allListings.map((listing) => (
-            <AdminListingCard
-              key={listing.id}
-              listing={listing}
-              showStatus
-              onApprove={
-                listing.status !== "approved"
-                  ? () => void moderateListing(listing.id, "approved")
-                  : undefined
-              }
-              onReject={
-                listing.status === "approved"
-                  ? listing.isPaused
-                    ? undefined
-                    : () => void unpublish(listing.id)
-                  : () => void moderateListing(listing.id, "rejected")
-              }
-              rejectLabel={listing.status === "approved" ? "Снять с публикации" : "Отклонить"}
-              isPaidPlacement={listing.isPaidPlacement}
-              isUpdatingPlacement={updatingPlacementId === listing.id}
-              onTogglePaidPlacement={
-                listing.status === "approved"
-                  ? () => void setPaidPlacement(listing.id, !listing.isPaidPlacement)
-                  : undefined
-              }
-              onDelete={() => void deleteListing(listing.id)}
-              onBumped={() => void reload()}
-            />
-          ))}
+        <div className="space-y-4">
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label="Фильтр всех объявлений по статусу"
+          >
+            {allListingFilters.map((filter) => (
+              <button
+                key={filter.status}
+                type="button"
+                className={`btn ${
+                  allListingsFilter === filter.status
+                    ? "btn-primary"
+                    : "btn-secondary"
+                }`}
+                aria-pressed={allListingsFilter === filter.status}
+                onClick={() => setAllListingsFilter(filter.status)}
+              >
+                {filter.label} <span>({filter.count})</span>
+              </button>
+            ))}
+          </div>
+          <div className="space-y-3">
+            {filteredAllListings.map((listing) => (
+              <AdminListingCard
+                key={listing.id}
+                listing={listing}
+                showStatus
+                onApprove={
+                  listing.status !== "approved"
+                    ? () => void moderateListing(listing.id, "approved")
+                    : undefined
+                }
+                onReject={
+                  listing.status === "approved"
+                    ? listing.isPaused
+                      ? undefined
+                      : () => void unpublish(listing.id)
+                    : () => void moderateListing(listing.id, "rejected")
+                }
+                rejectLabel={
+                  listing.status === "approved"
+                    ? "Снять с публикации"
+                    : "Отклонить"
+                }
+                isPaidPlacement={listing.isPaidPlacement}
+                isUpdatingPlacement={updatingPlacementId === listing.id}
+                onTogglePaidPlacement={
+                  listing.status === "approved"
+                    ? () =>
+                        void setPaidPlacement(
+                          listing.id,
+                          !listing.isPaidPlacement,
+                        )
+                    : undefined
+                }
+                onDelete={() => void deleteListing(listing.id)}
+                onBumped={() => void reload()}
+              />
+            ))}
+            {!filteredAllListings.length && (
+              <p className="card-surface p-4 text-[var(--muted)]">
+                Нет объявлений в выбранном разделе
+              </p>
+            )}
+          </div>
         </div>
       )}
 
@@ -421,17 +519,22 @@ export default function AdminPage() {
 
       {tab === "users" && (
         <section className="space-y-4">
-          <input
-            type="search"
-            className="min-h-11 w-full rounded-xl border border-[var(--line)] px-3 sm:max-w-md"
-            value={userSearch}
-            onChange={(e) => {
-              setUserSearch(e.target.value);
-              setUsersPage(0);
-            }}
-            placeholder="Найти по имени или email"
-            aria-label="Поиск пользователей"
-          />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input
+              type="search"
+              className="min-h-11 w-full rounded-xl border border-[var(--line)] px-3 sm:max-w-md"
+              value={userSearch}
+              onChange={(e) => {
+                setUserSearch(e.target.value);
+                setUsersPage(0);
+              }}
+              placeholder="Найти по имени или email"
+              aria-label="Поиск пользователей"
+            />
+            <p className="text-sm text-[var(--muted)] sm:ml-auto">
+              Всего пользователей: {usersTotal}
+            </p>
+          </div>
           <div className="card-surface overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
               <thead>
@@ -515,28 +618,23 @@ export default function AdminPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-[var(--muted)]">
-              Всего пользователей: {usersTotal}
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setUsersPage((page) => Math.max(0, page - 1))}
-                disabled={usersPage === 0}
-              >
-                Назад
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setUsersPage((page) => page + 1)}
-                disabled={(usersPage + 1) * USERS_PAGE_SIZE >= usersTotal}
-              >
-                Далее
-              </button>
-            </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setUsersPage((page) => Math.max(0, page - 1))}
+              disabled={usersPage === 0}
+            >
+              Назад
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setUsersPage((page) => page + 1)}
+              disabled={(usersPage + 1) * USERS_PAGE_SIZE >= usersTotal}
+            >
+              Далее
+            </button>
           </div>
         </section>
       )}
@@ -569,14 +667,20 @@ function AdminListingCard({
 }) {
   return (
     <article className="card-surface space-y-3 p-4">
-      <div className="flex flex-wrap gap-2">
-        <TypeBadge type={listing.type} />
-        <span className="chip">{listing.category.name}</span>
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="flex flex-wrap gap-2">
+          <TypeBadge type={listing.type} />
+          <span className="chip">{listing.category.name}</span>
+          {isPaidPlacement && (
+            <span className="chip text-[var(--brand)]">
+              В рекламном блоке
+            </span>
+          )}
+        </div>
         {showStatus && (
-          <StatusBadge status={listing.status} isPaused={listing.isPaused} />
-        )}
-        {isPaidPlacement && (
-          <span className="chip text-[var(--brand)]">В рекламном блоке</span>
+          <div className="ml-auto">
+            <StatusBadge status={listing.status} isPaused={listing.isPaused} />
+          </div>
         )}
       </div>
       <h3 className="text-lg font-semibold">{listing.title}</h3>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminListingControls } from "@/components/AdminListingControls";
 import { ListingCard } from "@/components/ListingCard";
 import { ListingBumpControl } from "@/components/ListingBumpControl";
@@ -17,7 +17,11 @@ export default function DashboardPage() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [listings, setListings] = useState<Listing[]>([]);
+  const [selectedListingStatus, setSelectedListingStatus] =
+    useState<Listing["status"]>("pending");
+  const [isListingFormOpen, setIsListingFormOpen] = useState(false);
   const [editing, setEditing] = useState<Listing | null>(null);
+  const listingFormRef = useRef<HTMLDivElement>(null);
   const [similar, setSimilar] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [listingNotice, setListingNotice] = useState("");
@@ -56,10 +60,138 @@ export default function DashboardPage() {
     void Promise.resolve().then(reload);
   }, [reload]);
 
+  useEffect(() => {
+    if (editing && isListingFormOpen) {
+      listingFormRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, [editing, isListingFormOpen]);
+
+  const listingGroups: {
+    status: Listing["status"];
+    title: string;
+    emptyMessage: string;
+    listings: Listing[];
+  }[] = [
+    {
+      status: "pending",
+      title: "На модерации",
+      emptyMessage: "Нет объявлений на модерации.",
+      listings: listings.filter((listing) => listing.status === "pending"),
+    },
+    {
+      status: "approved",
+      title: "Одобренные",
+      emptyMessage: "Нет одобренных объявлений.",
+      listings: listings.filter((listing) => listing.status === "approved"),
+    },
+    {
+      status: "rejected",
+      title: "Отклоненные",
+      emptyMessage: "Нет отклоненных объявлений.",
+      listings: listings.filter((listing) => listing.status === "rejected"),
+    },
+  ];
+  const activeListingGroup = listingGroups.find(
+    (group) => group.status === selectedListingStatus,
+  );
+
   async function removeListing(id: number) {
     if (!confirm("Удалить объявление?")) return;
     await fetch(`/api/listings/${id}`, { method: "DELETE" });
     await reload();
+  }
+
+  function renderListing(listing: Listing) {
+    return (
+      <article key={listing.id} className="card-surface space-y-3 p-4">
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="flex flex-wrap gap-2">
+            <TypeBadge type={listing.type} />
+            <span className="chip">{listing.category.name}</span>
+          </div>
+          <div className="ml-auto">
+            <StatusBadge status={listing.status} isPaused={listing.isPaused} />
+          </div>
+        </div>
+        <h3 className="text-lg font-semibold">
+          <Link href={`/listings/${listing.id}`} className="hover:underline">
+            {listing.title}
+          </Link>
+        </h3>
+        <p className="line-clamp-2 text-sm text-[var(--muted)]">
+          {listing.description}
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {listing.locations.map((loc) => (
+            <span key={loc} className="chip">
+              {loc}
+            </span>
+          ))}
+        </div>
+        {listing.status === "rejected" && listing.rejectionReason && (
+          <p className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
+            Причина отклонения: {listing.rejectionReason}
+          </p>
+        )}
+        <p className="text-xs text-[var(--muted)]">
+          {formatDate(listing.createdAt)} · Просмотров: {listing.viewCount}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {listing.status === "approved" && !listing.isPaused && (
+            <ListingBumpControl
+              listingId={listing.id}
+              bumpedAt={listing.bumpedAt}
+              isAdmin={user?.role === "admin"}
+              onBumped={() => void reload()}
+            />
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setEditing(listing);
+              if (isListingFormOpen) {
+                listingFormRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+              } else {
+                setIsListingFormOpen(true);
+              }
+            }}
+          >
+            Редактировать
+          </button>
+          {user?.role !== "admin" && (
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => void removeListing(listing.id)}
+            >
+              Удалить
+            </button>
+          )}
+        </div>
+        {listing.status === "approved" && (
+          <ListingPauseControl
+            listingId={listing.id}
+            isPaused={listing.isPaused}
+            onChanged={() => void reload()}
+          />
+        )}
+        {user?.role === "admin" && (
+          <AdminListingControls
+            listingId={listing.id}
+            status={listing.status}
+            isPaused={listing.isPaused}
+            onChanged={() => void reload()}
+          />
+        )}
+      </article>
+    );
   }
 
   if (loading) {
@@ -80,22 +212,50 @@ export default function DashboardPage() {
           Здравствуйте, {user?.name}. Создавайте объявления и управляйте своими
           публикациями.
         </p>
+        <button
+          type="button"
+          className="btn btn-primary mt-4"
+          aria-expanded={isListingFormOpen}
+          aria-controls="listing-form"
+          onClick={() => {
+            if (isListingFormOpen) {
+              setIsListingFormOpen(false);
+              setEditing(null);
+            } else {
+              setListingNotice("");
+              setEditing(null);
+              setIsListingFormOpen(true);
+            }
+          }}
+        >
+          {isListingFormOpen ? "Скрыть форму" : "Подать объявление"}
+        </button>
       </section>
 
-      <ListingForm
-        key={editing?.id ?? "new"}
-        categories={categories}
-        initial={editing}
-        onSaved={async () => {
-          setListingNotice(
-            editing
-              ? "Изменения отправлены на повторную модерацию. После проверки объявление снова появится в каталоге."
-              : "Объявление отправлено на модерацию. После проверки оно появится в каталоге объявлений.",
-          );
-          setEditing(null);
-          await reload();
-        }}
-      />
+      {isListingFormOpen && (
+        <div
+          ref={listingFormRef}
+          id="listing-form"
+          className="scroll-mt-24"
+        >
+          <ListingForm
+            key={editing?.id ?? "new"}
+            categories={categories}
+            initial={editing}
+            onSaved={async () => {
+              setListingNotice(
+                editing
+                  ? "Изменения отправлены на повторную модерацию. После проверки объявление снова появится в каталоге."
+                  : "Объявление отправлено на модерацию. После проверки оно появится в каталоге объявлений.",
+              );
+              setEditing(null);
+              setIsListingFormOpen(false);
+              setSelectedListingStatus("pending");
+              await reload();
+            }}
+          />
+        </div>
+      )}
       {listingNotice && (
         <p
           role="status"
@@ -110,82 +270,35 @@ export default function DashboardPage() {
         <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">
           Мои объявления
         </h2>
-        <div className="space-y-3">
-          {listings.map((listing) => (
-            <article key={listing.id} className="card-surface space-y-3 p-4">
-              <div className="flex flex-wrap gap-2">
-                <TypeBadge type={listing.type} />
-                <span className="chip">{listing.category.name}</span>
-                <StatusBadge status={listing.status} isPaused={listing.isPaused} />
-              </div>
-              <h3 className="text-lg font-semibold">
-                <Link href={`/listings/${listing.id}`} className="hover:underline">
-                  {listing.title}
-                </Link>
-              </h3>
-              <p className="line-clamp-2 text-sm text-[var(--muted)]">
-                {listing.description}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {listing.locations.map((loc) => (
-                  <span key={loc} className="chip">
-                    {loc}
-                  </span>
-                ))}
-              </div>
-              {listing.status === "rejected" && listing.rejectionReason && (
-                <p className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
-                  Причина отклонения: {listing.rejectionReason}
-                </p>
-              )}
-              <p className="text-xs text-[var(--muted)]">
-                {formatDate(listing.createdAt)} · Просмотров: {listing.viewCount}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {listing.status === "approved" && !listing.isPaused && (
-                  <ListingBumpControl
-                    listingId={listing.id}
-                    bumpedAt={listing.bumpedAt}
-                    isAdmin={user?.role === "admin"}
-                    onBumped={() => void reload()}
-                  />
-                )}
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setEditing(listing)}
-                >
-                  Редактировать
-                </button>
-                {user?.role !== "admin" && (
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    onClick={() => void removeListing(listing.id)}
-                  >
-                    Удалить
-                  </button>
-                )}
-              </div>
-              {listing.status === "approved" && (
-                <ListingPauseControl
-                  listingId={listing.id}
-                  isPaused={listing.isPaused}
-                  onChanged={() => void reload()}
-                />
-              )}
-              {user?.role === "admin" && (
-                <AdminListingControls
-                  listingId={listing.id}
-                  status={listing.status}
-                  isPaused={listing.isPaused}
-                  onChanged={() => void reload()}
-                />
-              )}
-            </article>
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="Фильтр объявлений по статусу"
+        >
+          {listingGroups.map((group) => (
+            <button
+              key={group.status}
+              type="button"
+              className={`btn ${
+                selectedListingStatus === group.status
+                  ? "btn-primary"
+                  : "btn-secondary"
+              }`}
+              aria-pressed={selectedListingStatus === group.status}
+              aria-controls="my-listings-content"
+              onClick={() => setSelectedListingStatus(group.status)}
+            >
+              {group.title} <span>({group.listings.length})</span>
+            </button>
           ))}
-          {!listings.length && (
-            <p className="text-[var(--muted)]">Пока нет объявлений.</p>
+        </div>
+        <div id="my-listings-content" className="space-y-3">
+          {activeListingGroup?.listings.length ? (
+            activeListingGroup.listings.map(renderListing)
+          ) : (
+            <p className="text-sm text-[var(--muted)]">
+              {activeListingGroup?.emptyMessage}
+            </p>
           )}
         </div>
       </section>

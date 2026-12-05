@@ -17,6 +17,7 @@ export async function GET(request: Request) {
   const offset = Number(searchParams.get("offset") ?? 0);
 
   const result = await queryListings({
+    includeContacts: true,
     status: status ?? undefined,
     isPaused:
       isPausedParam === "true"
