@@ -10,6 +10,16 @@ export function Header() {
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [menuPath, setMenuPath] = useState<string | null>(null);
+  const [pendingNotice, setPendingNotice] = useState<{
+    adminId: number;
+    count: number;
+    error: string | null;
+  } | null>(null);
+  const adminId = user?.role === "admin" ? user.id : null;
+  const currentAdminNotice =
+    adminId !== null && pendingNotice?.adminId === adminId
+      ? pendingNotice
+      : null;
   const menuOpen = menuPath === pathname;
 
   useEffect(() => {
@@ -23,6 +33,66 @@ export function Header() {
       .then((data) => setUser(data.user ?? null))
       .catch(() => setUser(null));
   }, [pathname]);
+
+  useEffect(() => {
+    if (adminId === null) return;
+    const currentAdminId = adminId;
+
+    let active = true;
+    let requestInProgress = false;
+
+    async function refreshPendingCount() {
+      if (requestInProgress) return;
+      requestInProgress = true;
+      try {
+        const response = await fetch(
+          "/api/admin/listings?status=pending&limit=1",
+        );
+        if (!response.ok) {
+          throw new Error("Не удалось обновить счётчик модерации");
+        }
+        const data: unknown = await response.json();
+        if (
+          typeof data !== "object" ||
+          data === null ||
+          !("total" in data) ||
+          typeof data.total !== "number"
+        ) {
+          throw new Error("Не удалось получить количество объявлений");
+        }
+        if (active) {
+          setPendingNotice({
+            adminId: currentAdminId,
+            count: data.total,
+            error: null,
+          });
+        }
+      } catch (error) {
+        if (active) {
+          setPendingNotice({
+            adminId: currentAdminId,
+            count: 0,
+            error:
+              error instanceof Error
+                ? error.message
+                : "Не удалось обновить счётчик модерации",
+          });
+        }
+      } finally {
+        requestInProgress = false;
+      }
+    }
+
+    void refreshPendingCount();
+    const intervalId = window.setInterval(() => {
+      void refreshPendingCount();
+    }, 30_000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [adminId]);
 
   function toggleTheme() {
     const nextTheme =
@@ -74,6 +144,26 @@ export function Header() {
               }`}
             >
               {link.label}
+              {link.href === "/admin" &&
+                currentAdminNotice &&
+                (currentAdminNotice.error ? (
+                  <span
+                    className="ml-2 text-xs font-semibold text-[var(--danger)]"
+                    role="alert"
+                  >
+                    Не удалось обновить счётчик
+                  </span>
+                ) : (
+                  currentAdminNotice.count > 0 && (
+                    <span
+                      className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--danger)] px-2 py-0.5 text-xs font-bold text-white"
+                      aria-live="polite"
+                      aria-label={`Ожидают одобрения: ${currentAdminNotice.count}`}
+                    >
+                      {currentAdminNotice.count}
+                    </span>
+                  )
+                ))}
             </Link>
           ))}
         </nav>
@@ -170,6 +260,26 @@ export function Header() {
                 onClick={() => setMenuPath(null)}
               >
                 {link.label}
+                {link.href === "/admin" &&
+                  currentAdminNotice &&
+                  (currentAdminNotice.error ? (
+                    <span
+                      className="ml-2 text-xs font-semibold text-[var(--danger)]"
+                      role="alert"
+                    >
+                      Не удалось обновить счётчик
+                    </span>
+                  ) : (
+                    currentAdminNotice.count > 0 && (
+                      <span
+                        className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--danger)] px-2 py-0.5 text-xs font-bold text-white"
+                        aria-live="polite"
+                        aria-label={`Ожидают одобрения: ${currentAdminNotice.count}`}
+                      >
+                        {currentAdminNotice.count}
+                      </span>
+                    )
+                  ))}
               </Link>
             ))}
             {user ? (
