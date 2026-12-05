@@ -4,12 +4,26 @@ import { connection } from "next/server";
 import { CatalogCategoryList } from "@/components/CatalogCategoryList";
 import { prisma } from "@/lib/prisma";
 
+const catalogDescription =
+  "Смотрите объявления о покупке и продаже лидов по категориям. Выбирайте подходящие предложения по тематике и переходите к подробностям.";
+const catalogSocialTitle = "Каталог лидов — LeadsBuySell";
+
 export const metadata: Metadata = {
-  title: "Каталог объявлений",
-  description:
-    "Все разделы LeadsBuySell с количеством актуальных объявлений о покупке и продаже лидов.",
+  title: "Каталог лидов",
+  description: catalogDescription,
   alternates: {
     canonical: "/catalog",
+  },
+  openGraph: {
+    type: "website",
+    title: catalogSocialTitle,
+    description: catalogDescription,
+    url: "/catalog",
+  },
+  twitter: {
+    card: "summary",
+    title: catalogSocialTitle,
+    description: catalogDescription,
   },
 };
 

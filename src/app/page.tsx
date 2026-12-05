@@ -9,9 +9,26 @@ import { getSession } from "@/lib/auth";
 import { queryListings } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 
+const homeDescription =
+  "Покупайте и продавайте лиды: выбирайте предложения по категориям и географии или публикуйте объявление. Связывайтесь с авторами напрямую.";
+const homeSocialTitle = "Купить и продать лиды — LeadsBuySell";
+
 export const metadata: Metadata = {
+  title: { absolute: homeSocialTitle },
+  description: homeDescription,
   alternates: {
     canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    title: homeSocialTitle,
+    description: homeDescription,
+    url: "/",
+  },
+  twitter: {
+    card: "summary",
+    title: homeSocialTitle,
+    description: homeDescription,
   },
 };
 
