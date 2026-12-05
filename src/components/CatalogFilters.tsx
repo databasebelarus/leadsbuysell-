@@ -69,7 +69,7 @@ export function CatalogFilters({ categories, value, onChange }: Props) {
 
       <div className="mt-3 space-y-2">
         <p className="text-sm font-semibold">
-          Геопозиция (можно выбрать несколько стран)
+          Геопозиция лидов (можно выбрать несколько стран)
         </p>
         <LocationPicker
           value={value.locations}

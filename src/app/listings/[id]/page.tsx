@@ -187,7 +187,7 @@ async function ListingDetailContent({
 
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
-            Геопозиция
+            Геопозиция лидов
           </h2>
           <div className="flex flex-wrap gap-2">
             {serialized.locations.map((loc) => (

@@ -249,7 +249,7 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
 
       <div>
         <p className="mb-2 text-sm font-semibold">
-          Геопозиция (можно выбрать несколько стран)
+          Геопозиция лидов (можно выбрать несколько стран)
         </p>
         <LocationPicker
           key={locationPickerKey}
