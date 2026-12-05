@@ -174,6 +174,7 @@ async function ListingDetailContent({
           </h1>
           <p className="mt-2 text-sm text-[var(--muted)]">
             {listing.user.name} · {formatDate(listing.createdAt)}
+            {isAdmin && <> · Просмотров: {listing.viewCount}</>}
           </p>
         </div>
 
