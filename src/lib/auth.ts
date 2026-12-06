@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import type { Role } from "@prisma/client";
+import type { Role } from "@/generated/prisma/enums";
 import { prisma } from "./prisma";
 
 const COOKIE_NAME = "lbs_token";

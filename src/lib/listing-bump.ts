@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { LISTING_BUMP_COOLDOWN_MS } from "@/lib/listing-bump-constants";
 

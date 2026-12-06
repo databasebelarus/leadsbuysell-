@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export const UNVERIFIED_ACCOUNT_RETENTION_MS = 24 * 60 * 60 * 1000;

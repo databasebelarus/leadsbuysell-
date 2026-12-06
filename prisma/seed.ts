@@ -1,11 +1,6 @@
-import {
-  PrismaClient,
-  ListingType,
-  ModerationStatus,
-} from "@prisma/client";
+import type { ListingType, ModerationStatus } from "../src/generated/prisma/enums";
 import bcrypt from "bcryptjs";
-
-const prisma = new PrismaClient();
+import { prisma } from "../src/lib/prisma";
 
 const categories = [
   "Недвижимость",

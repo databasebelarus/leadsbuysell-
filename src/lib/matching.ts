@@ -1,4 +1,4 @@
-import type { Listing } from "@prisma/client";
+import type { Listing } from "@/generated/prisma/client";
 import { parseLocations } from "./locations";
 
 type Matchable = Pick<
