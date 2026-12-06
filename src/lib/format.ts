@@ -9,6 +9,21 @@ export function formatDate(value: string | Date) {
   }).format(date);
 }
 
+export function formatDateTime(value: string | Date) {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat("ru-RU", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
+}
+
+export function formatCountryCode(countryCode: string) {
+  return (
+    new Intl.DisplayNames(["ru"], { type: "region" }).of(countryCode) ??
+    countryCode
+  );
+}
+
 export function listingTypeLabel(type: "buy" | "sell") {
   return type === "buy" ? "Куплю" : "Продам";
 }

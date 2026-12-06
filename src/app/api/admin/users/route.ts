@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
+const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
 export async function GET(request: Request) {
   const { error } = await requireAdmin();
@@ -46,14 +47,23 @@ export async function GET(request: Request) {
         isBlocked: true,
         createdAt: true,
         emailVerifiedAt: true,
+        lastLoginAt: true,
+        lastLoginIp: true,
+        lastLoginCountry: true,
+        lastActiveAt: true,
         _count: { select: { listings: true } },
       },
     }),
     prisma.user.count({ where }),
   ]);
+  const onlineAfter = Date.now() - ONLINE_WINDOW_MS;
+  const usersWithPresence = users.map(({ lastActiveAt, ...account }) => ({
+    ...account,
+    isOnline: lastActiveAt !== null && lastActiveAt.getTime() >= onlineAfter,
+  }));
 
   return NextResponse.json(
-    { users, total, limit, offset },
+    { users: usersWithPresence, total, limit, offset },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

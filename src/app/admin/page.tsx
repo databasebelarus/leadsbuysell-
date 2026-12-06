@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
-import { formatDate } from "@/lib/format";
+import { formatCountryCode, formatDate, formatDateTime } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
 type Tab = "listings-pending" | "listings-all" | "categories" | "users";
@@ -17,6 +17,10 @@ type AdminUser = {
   isBlocked: boolean;
   createdAt: string;
   emailVerifiedAt: string | null;
+  lastLoginAt: string | null;
+  lastLoginIp: string | null;
+  lastLoginCountry: string | null;
+  isOnline: boolean;
   _count: { listings: number };
 };
 
@@ -117,6 +121,16 @@ export default function AdminPage() {
       void Promise.resolve().then(reloadUsers);
     }
   }, [reloadUsers, user]);
+
+  useEffect(() => {
+    if (user?.role !== "admin" || tab !== "users") return;
+
+    const intervalId = window.setInterval(() => {
+      void reloadUsers();
+    }, 60_000);
+
+    return () => window.clearInterval(intervalId);
+  }, [reloadUsers, tab, user?.role]);
 
   const allListingsByFilter: Record<AllListingsFilter, Listing[]> = {
     all: allListings,
@@ -536,11 +550,13 @@ export default function AdminPage() {
             </p>
           </div>
           <div className="card-surface overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
+            <table className="w-full min-w-[1050px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--line)] text-[var(--muted)]">
                   <th className="p-3 font-medium">Пользователь</th>
                   <th className="p-3 font-medium">Регистрация</th>
+                  <th className="p-3 font-medium">Последний вход</th>
+                  <th className="p-3 font-medium">На сайте</th>
                   <th className="p-3 font-medium">Email</th>
                   <th className="p-3 font-medium">Объявления</th>
                   <th className="p-3 font-medium">Статус</th>
@@ -569,6 +585,32 @@ export default function AdminPage() {
                       </p>
                     </td>
                     <td className="p-3 whitespace-nowrap">{formatDate(account.createdAt)}</td>
+                    <td className="p-3">
+                      <p className="whitespace-nowrap">
+                        {account.lastLoginAt
+                          ? formatDateTime(account.lastLoginAt)
+                          : "Ещё не входил"}
+                      </p>
+                      <p className="text-xs text-[var(--muted)]">
+                        {account.lastLoginIp ?? "IP неизвестен"} ·{" "}
+                        {account.lastLoginCountry
+                          ? formatCountryCode(account.lastLoginCountry)
+                          : "страна неизвестна"}
+                      </p>
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            account.isOnline
+                              ? "bg-emerald-500"
+                              : "bg-[var(--muted)]"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {account.isOnline ? "Онлайн" : "Не в сети"}
+                      </span>
+                    </td>
                     <td className="p-3">{account.emailVerifiedAt ? "Подтверждён" : "Не подтверждён"}</td>
                     <td className="p-3">{account._count.listings}</td>
                     <td className="p-3">
@@ -610,7 +652,7 @@ export default function AdminPage() {
                 ))}
                 {!users.length && (
                   <tr>
-                    <td colSpan={6} className="p-5 text-center text-[var(--muted)]">
+                    <td colSpan={8} className="p-5 text-center text-[var(--muted)]">
                       Пользователи не найдены
                     </td>
                   </tr>

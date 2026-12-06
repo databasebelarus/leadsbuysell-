@@ -35,6 +35,53 @@ export function Header() {
   }, [pathname]);
 
   useEffect(() => {
+    if (user?.id == null) return;
+
+    let active = true;
+    let requestInProgress = false;
+
+    async function updateActivity() {
+      if (
+        !active ||
+        requestInProgress ||
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+
+      requestInProgress = true;
+      try {
+        const response = await fetch("/api/auth/activity", { method: "POST" });
+        if (!response.ok && response.status !== 401) {
+          console.error("Не удалось обновить статус активности", response.status);
+        }
+      } catch (error) {
+        console.error("Не удалось обновить статус активности", error);
+      } finally {
+        requestInProgress = false;
+      }
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void updateActivity();
+    };
+
+    void updateActivity();
+    const intervalId = window.setInterval(() => {
+      void updateActivity();
+    }, 60_000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onVisibilityChange);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onVisibilityChange);
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
     if (adminId === null) return;
     const currentAdminId = adminId;
 

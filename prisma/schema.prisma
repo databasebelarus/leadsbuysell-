@@ -35,6 +35,10 @@ model User {
   legalDocumentsVersion   String?                  @map("legal_documents_version") @db.VarChar(20)
   emailVerifiedAt         DateTime?                @map("email_verified_at") @db.DateTime(3)
   verificationEmailSentAt DateTime?                @map("verification_email_sent_at") @db.DateTime(3)
+  lastLoginAt             DateTime?                @map("last_login_at") @db.DateTime(3)
+  lastLoginIp             String?                  @map("last_login_ip") @db.VarChar(45)
+  lastLoginCountry        String?                  @map("last_login_country") @db.Char(2)
+  lastActiveAt            DateTime?                @map("last_active_at") @db.DateTime(3)
   listings                Listing[]
   emailVerificationTokens EmailVerificationToken[]
 
