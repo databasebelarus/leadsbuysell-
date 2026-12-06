@@ -60,7 +60,7 @@ async function CatalogContent() {
   return (
     <div className="container space-y-6">
       <header className="space-y-3">
-        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">
+        <p className="text-sm font-semibold text-[var(--brand-name)]">
           LeadsBuySell
         </p>
         <h1 className="font-[family-name:var(--font-fraunces)] text-3xl leading-tight sm:text-4xl">

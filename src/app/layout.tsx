@@ -79,7 +79,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span>Связаться с администрацией:</span>
               <a
                 href={`mailto:${LEGAL_CONTACT_EMAIL}`}
-                className="hover:text-[var(--brand)]"
+                className="text-[var(--brand-name)] hover:opacity-75"
               >
                 {LEGAL_CONTACT_EMAIL}
               </a>
@@ -87,7 +87,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 href={LEGAL_CONTACT_TELEGRAM}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-[var(--brand)]"
+                className="text-[var(--brand-name)] hover:opacity-75"
               >
                 Telegram
               </a>
