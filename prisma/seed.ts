@@ -111,7 +111,6 @@ async function main() {
     contacts: {
       telegram?: string;
       phone?: string;
-      viber?: string;
       whatsapp?: string;
     };
     status: ModerationStatus;
@@ -147,7 +146,7 @@ async function main() {
       description:
         "Ищем заявки на аренду жилья в Санкт-Петербурге. Объём 50+/нед, цена до 450 руб. Важны актуальные контакты и район.",
       locations: ["Россия — Санкт-Петербург", "Россия"],
-      contacts: { phone: "+78121234567", viber: "+78121234567" },
+      contacts: { phone: "+78121234567" },
       status: "approved",
     },
     {
@@ -180,7 +179,7 @@ async function main() {
       description:
         "Лиды после ДТП и на локальный кузовной ремонт. Цена 350–500 руб. Гео: Беларусь и Минск. Передача в рабочее время.",
       locations: ["Беларусь", "Беларусь — Минск"],
-      contacts: { phone: "+375291112233", viber: "+375291112233" },
+      contacts: { phone: "+375291112233" },
       status: "approved",
     },
     {
@@ -224,7 +223,7 @@ async function main() {
       description:
         "Производитель окон ищет заявки на остекление. Гео: Беларусь, Россия. Бюджет 500–700 руб.",
       locations: ["Беларусь", "Россия"],
-      contacts: { viber: "+375293334455", whatsapp: "+375293334455" },
+      contacts: { whatsapp: "+375293334455" },
       status: "approved",
     },
     {
@@ -301,7 +300,7 @@ async function main() {
       description:
         "Заявки от ООО/ИП на бухгалтерское обслуживание. Цена 900 руб. Гео: Беларусь, Россия.",
       locations: ["Беларусь", "Россия"],
-      contacts: { phone: "+375445556677", viber: "+375445556677" },
+      contacts: { phone: "+375445556677" },
       status: "approved",
     },
     {
@@ -411,7 +410,7 @@ async function main() {
       description:
         "Заявки на дизайн-проекты квартир. CPL 2000 руб. Гео: Алматы, Минск.",
       locations: ["Казахстан — Алматы", "Беларусь — Минск"],
-      contacts: { whatsapp: "+77015556677", viber: "+77015556677" },
+      contacts: { whatsapp: "+77015556677" },
       status: "pending",
     },
     {
@@ -470,7 +469,6 @@ async function main() {
           locations: def.locations,
           contactTelegram: def.contacts.telegram ?? null,
           contactPhone: def.contacts.phone ?? null,
-          contactViber: def.contacts.viber ?? null,
           contactWhatsapp: def.contacts.whatsapp ?? null,
           status: def.status,
           rejectionReason: def.rejectionReason ?? null,

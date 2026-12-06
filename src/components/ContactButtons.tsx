@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type Props = {
   telegram?: string | null;
   phone?: string | null;
-  viber?: string | null;
+  email?: string | null;
   whatsapp?: string | null;
 };
 
@@ -18,7 +18,7 @@ function telegramAccountLabel(value: string) {
   return account.startsWith("+") ? account : `@${account}`;
 }
 
-export function ContactButtons({ telegram, phone, viber, whatsapp }: Props) {
+export function ContactButtons({ telegram, phone, email, whatsapp }: Props) {
   const [copyNotice, setCopyNotice] = useState<{ success: boolean } | null>(
     null,
   );
@@ -47,12 +47,12 @@ export function ContactButtons({ telegram, phone, viber, whatsapp }: Props) {
           className: "contact-button--phone",
         }
       : null,
-    viber
+    email
       ? {
-          key: "viber",
-          service: "Viber",
-          contact: viber,
-          className: "contact-button--viber",
+          key: "email",
+          service: "E-mail",
+          contact: email,
+          className: "contact-button--email",
         }
       : null,
     whatsapp

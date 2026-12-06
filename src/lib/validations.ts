@@ -46,14 +46,21 @@ export const listingSchema = z
       .min(1, "Выберите хотя бы одну геопозицию"),
     contactTelegram: z.string().trim().max(100).optional().nullable(),
     contactPhone: z.string().trim().max(50).optional().nullable(),
-    contactViber: z.string().trim().max(50).optional().nullable(),
+    contactEmail: z
+      .string()
+      .trim()
+      .max(255)
+      .email("Некорректный e-mail")
+      .or(z.literal(""))
+      .optional()
+      .nullable(),
     contactWhatsapp: z.string().trim().max(50).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     const hasContact = [
       data.contactTelegram,
       data.contactPhone,
-      data.contactViber,
+      data.contactEmail,
       data.contactWhatsapp,
     ].some((v) => v && v.trim().length > 0);
     if (!hasContact) {

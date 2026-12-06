@@ -744,7 +744,7 @@ function AdminListingCard({
       </p>
       <p className="text-xs text-[var(--muted)]">
         TG: {listing.contactTelegram || "—"} · Tel: {listing.contactPhone || "—"} ·
-        Viber: {listing.contactViber || "—"} · WA: {listing.contactWhatsapp || "—"}
+        E-mail: {listing.contactEmail || "—"} · WA: {listing.contactWhatsapp || "—"}
       </p>
       <div className="flex flex-wrap gap-2">
         {onApprove && (

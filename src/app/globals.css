@@ -182,9 +182,9 @@ textarea {
   color: var(--chip-ink);
 }
 
-.contact-button--viber {
-  background: #f3e8ff;
-  color: #6b21a8;
+.contact-button--email {
+  background: #e8f4ff;
+  color: #0369a1;
 }
 
 .contact-button--whatsapp {
@@ -204,11 +204,6 @@ textarea {
 :root[data-theme="dark"] .contact-button--telegram {
   background: #075985;
   color: #e0f2fe;
-}
-
-:root[data-theme="dark"] .contact-button--viber {
-  background: #4c1d95;
-  color: #f3e8ff;
 }
 
 :root[data-theme="dark"] .contact-button--whatsapp {

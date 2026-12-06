@@ -48,11 +48,6 @@ export function phoneDigits(value: string) {
   return value.replace(/[^\d+]/g, "");
 }
 
-export function viberHref(value: string) {
-  const digits = phoneDigits(value).replace(/^\+/, "");
-  return `viber://chat?number=${digits}`;
-}
-
 export function whatsappHref(value: string) {
   const digits = phoneDigits(value).replace(/^\+/, "");
   return `https://wa.me/${digits}`;

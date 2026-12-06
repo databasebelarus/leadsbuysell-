@@ -64,7 +64,7 @@ async function AdminUserDetails({
           createdAt: true,
           contactTelegram: true,
           contactPhone: true,
-          contactViber: true,
+          contactEmail: true,
           contactWhatsapp: true,
           category: { select: { name: true } },
         },
@@ -127,8 +127,8 @@ async function AdminUserDetails({
             </p>
             <p className="text-xs text-[var(--muted)]">
               TG: {listing.contactTelegram || "—"} · Tel:{" "}
-              {listing.contactPhone || "—"} · Viber:{" "}
-              {listing.contactViber || "—"} · WA:{" "}
+              {listing.contactPhone || "—"} · E-mail:{" "}
+              {listing.contactEmail || "—"} · WA:{" "}
               {listing.contactWhatsapp || "—"}
             </p>
             <div className="flex flex-wrap items-start gap-2 border-t border-[var(--line)] pt-3">

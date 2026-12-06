@@ -15,7 +15,7 @@ export type Listing = {
   locations: string[];
   contactTelegram: string | null;
   contactPhone: string | null;
-  contactViber: string | null;
+  contactEmail: string | null;
   contactWhatsapp: string | null;
   status: "pending" | "approved" | "rejected";
   isPaused: boolean;

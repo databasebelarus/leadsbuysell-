@@ -20,7 +20,7 @@ type FormErrors = Partial<
     | "contact"
     | "contactTelegram"
     | "contactPhone"
-    | "contactViber"
+    | "contactEmail"
     | "contactWhatsapp",
     string
   >
@@ -38,7 +38,7 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
     initial?.contactTelegram ?? "",
   );
   const [contactPhone, setContactPhone] = useState(initial?.contactPhone ?? "");
-  const [contactViber, setContactViber] = useState(initial?.contactViber ?? "");
+  const [contactEmail, setContactEmail] = useState(initial?.contactEmail ?? "");
   const [contactWhatsapp, setContactWhatsapp] = useState(
     initial?.contactWhatsapp ?? "",
   );
@@ -84,7 +84,7 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
       ![
         contactTelegram,
         contactPhone,
-        contactViber,
+        contactEmail,
         contactWhatsapp,
       ].some((value) => value.trim())
     ) {
@@ -96,8 +96,13 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
     if (contactPhone.trim().length > 50) {
       errors.contactPhone = "Телефон не должен превышать 50 символов.";
     }
-    if (contactViber.trim().length > 50) {
-      errors.contactViber = "Viber не должен превышать 50 символов.";
+    if (contactEmail.trim().length > 255) {
+      errors.contactEmail = "E-mail не должен превышать 255 символов.";
+    } else if (
+      contactEmail.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())
+    ) {
+      errors.contactEmail = "Введите корректный e-mail.";
     }
     if (contactWhatsapp.trim().length > 50) {
       errors.contactWhatsapp = "WhatsApp не должен превышать 50 символов.";
@@ -115,7 +120,7 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
       locations,
       contactTelegram: contactTelegram || null,
       contactPhone: contactPhone || null,
-      contactViber: contactViber || null,
+      contactEmail: contactEmail || null,
       contactWhatsapp: contactWhatsapp || null,
     };
 
@@ -146,7 +151,7 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
       setLocations([]);
       setContactTelegram("");
       setContactPhone("");
-      setContactViber("");
+      setContactEmail("");
       setContactWhatsapp("");
       setFieldErrors({});
       setLocationPickerKey((key) => key + 1);
@@ -295,16 +300,18 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
           )}
         </div>
         <div className="field">
-          <label htmlFor="viber">Viber</label>
+          <label htmlFor="contactEmail">E-mail</label>
           <input
-            id="viber"
-            value={contactViber}
-            onChange={(e) => setContactViber(e.target.value)}
-            maxLength={50}
+            id="contactEmail"
+            type="email"
+            value={contactEmail}
+            onChange={(e) => setContactEmail(e.target.value)}
+            placeholder="name@example.com"
+            maxLength={255}
           />
-          {fieldErrors.contactViber && (
+          {fieldErrors.contactEmail && (
             <p className="text-sm text-[var(--danger)]">
-              {fieldErrors.contactViber}
+              {fieldErrors.contactEmail}
             </p>
           )}
         </div>

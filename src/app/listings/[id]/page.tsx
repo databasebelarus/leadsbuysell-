@@ -206,7 +206,7 @@ async function ListingDetailContent({
             <ContactButtons
               telegram={listing.contactTelegram}
               phone={listing.contactPhone}
-              viber={listing.contactViber}
+              email={listing.contactEmail}
               whatsapp={listing.contactWhatsapp}
             />
           ) : (

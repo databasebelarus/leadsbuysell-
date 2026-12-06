@@ -137,7 +137,7 @@ export async function PUT(
       locations: data.locations,
       contactTelegram: data.contactTelegram || null,
       contactPhone: data.contactPhone || null,
-      contactViber: data.contactViber || null,
+      contactEmail: data.contactEmail || null,
       contactWhatsapp: data.contactWhatsapp || null,
       status: "pending",
       isPaused: false,

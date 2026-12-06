@@ -16,7 +16,7 @@ type ListingWithContacts = {
   locations: unknown;
   contactTelegram: string | null;
   contactPhone: string | null;
-  contactViber: string | null;
+  contactEmail: string | null;
   contactWhatsapp: string | null;
   lastRefreshedAt: Date;
 };
@@ -35,7 +35,7 @@ export function serializeListing<T extends ListingWithContacts>(
     locations,
     contactTelegram,
     contactPhone,
-    contactViber,
+    contactEmail,
     contactWhatsapp,
     lastRefreshedAt,
     ...publicListing
@@ -47,7 +47,7 @@ export function serializeListing<T extends ListingWithContacts>(
     locations: parseLocations(locations),
     contactTelegram: includeContacts ? contactTelegram : null,
     contactPhone: includeContacts ? contactPhone : null,
-    contactViber: includeContacts ? contactViber : null,
+    contactEmail: includeContacts ? contactEmail : null,
     contactWhatsapp: includeContacts ? contactWhatsapp : null,
   };
 }
