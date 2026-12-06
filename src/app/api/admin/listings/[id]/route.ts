@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, badRequest } from "@/lib/auth";
 import { moderationSchema } from "@/lib/validations";
 import { listingPublicInclude, serializeListing } from "@/lib/listings";
+import { notifyListingIndexNow } from "@/lib/indexnow";
 
 export async function PATCH(
   request: Request,
@@ -23,6 +24,18 @@ export async function PATCH(
     return badRequest("Укажите причину отклонения");
   }
 
+  const existing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    select: {
+      status: true,
+      isPaused: true,
+      category: { select: { slug: true } },
+    },
+  });
+  if (!existing) {
+    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
+  }
+
   try {
     const listing = await prisma.listing.update({
       where: { id: listingId },
@@ -38,6 +51,11 @@ export async function PATCH(
       },
       include: listingPublicInclude,
     });
+    const wasPublic = existing.status === "approved" && !existing.isPaused;
+    const isPublic = listing.status === "approved" && !listing.isPaused;
+    if (wasPublic !== isPublic) {
+      await notifyListingIndexNow(listing.id, [listing.category.slug]);
+    }
     return NextResponse.json({ listing: serializeListing(listing, true) });
   } catch {
     return NextResponse.json({ error: "Не найдено" }, { status: 404 });
@@ -53,7 +71,23 @@ export async function DELETE(
 
   const { id } = await params;
   try {
-    await prisma.listing.delete({ where: { id: Number(id) } });
+    const listingId = Number(id);
+    const existing = await prisma.listing.findUnique({
+      where: { id: listingId },
+      select: {
+        status: true,
+        isPaused: true,
+        category: { select: { slug: true } },
+      },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Не найдено" }, { status: 404 });
+    }
+
+    await prisma.listing.delete({ where: { id: listingId } });
+    if (existing.status === "approved" && !existing.isPaused) {
+      await notifyListingIndexNow(listingId, [existing.category.slug]);
+    }
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Не найдено" }, { status: 404 });

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession, requireUser, badRequest, forbidden } from "@/lib/auth";
 import { listingPauseSchema, listingSchema } from "@/lib/validations";
 import { listingPublicInclude, serializeListing } from "@/lib/listings";
+import { notifyListingIndexNow } from "@/lib/indexnow";
 
 export async function GET(
   _request: Request,
@@ -60,7 +61,13 @@ export async function PATCH(
 
   const existing = await prisma.listing.findUnique({
     where: { id: listingId },
-    select: { id: true, userId: true, status: true },
+    select: {
+      id: true,
+      userId: true,
+      status: true,
+      isPaused: true,
+      category: { select: { slug: true } },
+    },
   });
   if (!existing) {
     return NextResponse.json({ error: "Не найдено" }, { status: 404 });
@@ -83,6 +90,10 @@ export async function PATCH(
     );
   }
 
+  if (existing.isPaused !== parsed.data.isPaused) {
+    await notifyListingIndexNow(listingId, [existing.category.slug]);
+  }
+
   return NextResponse.json({ isPaused: parsed.data.isPaused });
 }
 
@@ -95,7 +106,10 @@ export async function PUT(
 
   const { id } = await params;
   const listingId = Number(id);
-  const existing = await prisma.listing.findUnique({ where: { id: listingId } });
+  const existing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    include: { category: { select: { slug: true } } },
+  });
   if (!existing) {
     return NextResponse.json({ error: "Не найдено" }, { status: 404 });
   }
@@ -132,6 +146,13 @@ export async function PUT(
     include: listingPublicInclude,
   });
 
+  if (existing.status === "approved" && !existing.isPaused) {
+    await notifyListingIndexNow(listingId, [
+      existing.category.slug,
+      listing.category.slug,
+    ]);
+  }
+
   return NextResponse.json({ listing: serializeListing(listing, true) });
 }
 
@@ -144,7 +165,10 @@ export async function DELETE(
 
   const { id } = await params;
   const listingId = Number(id);
-  const existing = await prisma.listing.findUnique({ where: { id: listingId } });
+  const existing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    include: { category: { select: { slug: true } } },
+  });
   if (!existing) {
     return NextResponse.json({ error: "Не найдено" }, { status: 404 });
   }
@@ -153,5 +177,8 @@ export async function DELETE(
   }
 
   await prisma.listing.delete({ where: { id: listingId } });
+  if (existing.status === "approved" && !existing.isPaused) {
+    await notifyListingIndexNow(listingId, [existing.category.slug]);
+  }
   return NextResponse.json({ ok: true });
 }
