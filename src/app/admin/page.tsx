@@ -619,34 +619,38 @@ export default function AdminPage() {
                       </span>
                     </td>
                     <td className="p-3">
-                      <button
-                        type="button"
-                        className={`btn ${account.isBlocked ? "btn-secondary" : "btn-danger"}`}
-                        onClick={() => void setUserBlocked(account)}
-                        disabled={
-                          updatingUserId === account.id ||
-                          deletingUserId === account.id
-                        }
-                      >
-                        {updatingUserId === account.id
-                          ? "Сохраняем…"
-                          : account.isBlocked
-                            ? "Разблокировать"
-                            : "Заблокировать"}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger ml-2"
-                        onClick={() => void deleteUser(account)}
-                        disabled={
-                          updatingUserId === account.id ||
-                          deletingUserId === account.id
-                        }
-                      >
-                        {deletingUserId === account.id
-                          ? "Удаляем…"
-                          : "Удалить"}
-                      </button>
+                      <div className="flex flex-nowrap items-center gap-1">
+                        <button
+                          type="button"
+                          className={`btn btn-sm whitespace-nowrap px-2 py-1 text-xs ${
+                            account.isBlocked ? "btn-secondary" : "btn-danger"
+                          }`}
+                          onClick={() => void setUserBlocked(account)}
+                          disabled={
+                            updatingUserId === account.id ||
+                            deletingUserId === account.id
+                          }
+                        >
+                          {updatingUserId === account.id
+                            ? "Сохраняем…"
+                            : account.isBlocked
+                              ? "Разблокировать"
+                              : "Заблокировать"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger whitespace-nowrap px-2 py-1 text-xs"
+                          onClick={() => void deleteUser(account)}
+                          disabled={
+                            updatingUserId === account.id ||
+                            deletingUserId === account.id
+                          }
+                        >
+                          {deletingUserId === account.id
+                            ? "Удаляем…"
+                            : "Удалить"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
