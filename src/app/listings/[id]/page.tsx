@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Analytics } from "@/components/Analytics";
 import { AdminListingControls } from "@/components/AdminListingControls";
 import { ContactButtons } from "@/components/ContactButtons";
 import { ListingCard } from "@/components/ListingCard";
@@ -139,12 +138,6 @@ async function ListingDetailContent({
 
   return (
     <div className="container space-y-6">
-      {listing.status === "approved" && !listing.isPaused && (
-        <Analytics
-          pagePath={`/listings/${listing.id}`}
-          pageTitle={listing.title}
-        />
-      )}
       <ListingViewTracker listingId={listing.id} />
       <nav aria-label="Хлебные крошки" className="flex flex-wrap gap-2 text-sm">
         <Link href="/" className="font-semibold text-[var(--brand)]">

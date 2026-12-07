@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Header } from "@/components/Header";
 import { CurrentYear } from "@/components/CurrentYear";
+import { Analytics } from "@/components/Analytics";
 import { LEGAL_CONTACT_EMAIL, LEGAL_CONTACT_TELEGRAM } from "@/lib/legal";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -66,6 +67,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <Suspense fallback={<div className="h-16 border-b border-[var(--line)]" />}>
           <Header />
+        </Suspense>
+        <Suspense fallback={null}>
+          <Analytics />
         </Suspense>
         <main className="flex-1 py-6">{children}</main>
         <footer className="border-t border-[var(--line)] py-5 text-center text-sm text-[var(--muted)]">

@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const GOOGLE_MEASUREMENT_ID = "G-T0C2LGDQJ9";
@@ -20,19 +21,21 @@ declare global {
   }
 }
 
-export function Analytics({
-  pagePath,
-  pageTitle,
-}: {
-  pagePath: string;
-  pageTitle: string;
-}) {
+export function Analytics() {
+  const pagePath = usePathname();
   const [scriptsReady, setScriptsReady] = useState(false);
 
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production" || !scriptsReady) return;
+    if (
+      process.env.NODE_ENV !== "production" ||
+      !scriptsReady ||
+      !pagePath
+    ) {
+      return;
+    }
 
     const pageLocation = new URL(pagePath, window.location.origin).toString();
+    const pageTitle = document.title;
     window.gtag?.("event", "page_view", {
       send_to: GOOGLE_MEASUREMENT_ID,
       page_path: pagePath,
@@ -40,7 +43,7 @@ export function Analytics({
       page_title: pageTitle,
     });
     window.ym?.(YANDEX_COUNTER_ID, "hit", pageLocation, { title: pageTitle });
-  }, [pagePath, pageTitle, scriptsReady]);
+  }, [pagePath, scriptsReady]);
 
   if (process.env.NODE_ENV !== "production") return null;
 

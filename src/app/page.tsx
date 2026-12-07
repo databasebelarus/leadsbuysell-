@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Analytics } from "@/components/Analytics";
 import { ListingFeed } from "@/components/ListingFeed";
 import { ListingCard } from "@/components/ListingCard";
 import { getSession } from "@/lib/auth";
@@ -84,10 +83,6 @@ async function HomeContent() {
 
   return (
     <div className="container space-y-6">
-      <Analytics
-        pagePath="/"
-        pageTitle="LeadsBuySell — покупка и продажа лидов"
-      />
       <section className="rise-in space-y-3 pt-2">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-center">
           <div className="space-y-3">
