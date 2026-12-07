@@ -3,6 +3,7 @@ import { Manrope, Source_Serif_4 } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Header } from "@/components/Header";
+import { CurrentYear } from "@/components/CurrentYear";
 import { LEGAL_CONTACT_EMAIL, LEGAL_CONTACT_TELEGRAM } from "@/lib/legal";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -75,6 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>{" "}
               · маркетплейс спроса и предложения лидов
             </p>
+            <p>© <CurrentYear initialYear={new Date().getFullYear()} /> LeadsBuySell</p>
             <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
               <span>Связаться с администрацией:</span>
               <a
