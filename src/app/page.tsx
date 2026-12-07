@@ -138,7 +138,7 @@ async function HomeContent() {
               <Link
                 key={category.id}
                 href={`/categories/${category.slug}`}
-                className="chip transition hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                className="chip home-category-chip transition hover:border-[var(--brand)] hover:text-[var(--brand)]"
               >
                 {category.name} · {category._count.listings}
               </Link>

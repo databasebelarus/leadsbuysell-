@@ -348,6 +348,10 @@ textarea {
   color: var(--chip-ink);
 }
 
+:root:not([data-theme="dark"]) .home-category-chip {
+  background: #d7dade;
+}
+
 .badge-buy {
   background: var(--buy-soft);
   color: var(--buy);
