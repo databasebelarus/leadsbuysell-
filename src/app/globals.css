@@ -147,6 +147,18 @@ textarea {
   font-size: 0.8rem;
 }
 
+.admin-panel .btn {
+  min-height: 38px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.admin-panel .btn.btn-sm {
+  min-height: 30px;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.75rem;
+}
+
 .btn-primary {
   background: var(--brand);
   color: var(--brand-contrast);

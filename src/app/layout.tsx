@@ -76,7 +76,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>{" "}
               · маркетплейс спроса и предложения лидов
             </p>
-            <p>© <CurrentYear /> LeadsBuySell</p>
             <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
               <span>Связаться с администрацией:</span>
               <a
@@ -102,6 +101,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 Политика конфиденциальности
               </Link>
             </nav>
+            <p>© <CurrentYear /> LeadsBuySell</p>
           </div>
         </footer>
       </body>
