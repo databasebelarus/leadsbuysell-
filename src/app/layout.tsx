@@ -76,7 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>{" "}
               · маркетплейс спроса и предложения лидов
             </p>
-            <p>© <CurrentYear initialYear={new Date().getFullYear()} /> LeadsBuySell</p>
+            <p>© <CurrentYear /> LeadsBuySell</p>
             <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
               <span>Связаться с администрацией:</span>
               <a

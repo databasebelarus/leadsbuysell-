@@ -17,11 +17,11 @@ function subscribe(onStoreChange: () => void) {
   };
 }
 
-function getCurrentYear() {
+function getCurrentYear(): number {
   return new Date().getFullYear();
 }
 
-export function CurrentYear({ initialYear }: { initialYear: number }) {
-  const year = useSyncExternalStore(subscribe, getCurrentYear, () => initialYear);
-  return <>{year}</>;
+export function CurrentYear() {
+  const year = useSyncExternalStore(subscribe, getCurrentYear, () => 0);
+  return <>{year || ""}</>;
 }
