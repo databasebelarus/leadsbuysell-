@@ -49,23 +49,28 @@ export default function HomePage() {
 async function HomeContent() {
   await connection();
   const activeListingWhere = { status: "approved" as const, isPaused: false };
-  const [categories, paidPlacementResult, session] = await Promise.all([
-    prisma.category.findMany({
-      orderBy: { name: "asc" },
-      include: {
-        _count: {
-          select: { listings: { where: activeListingWhere } },
+  const [categories, paidPlacementResult, session, announcement] =
+    await Promise.all([
+      prisma.category.findMany({
+        orderBy: { name: "asc" },
+        include: {
+          _count: {
+            select: { listings: { where: activeListingWhere } },
+          },
         },
-      },
-    }),
-    queryListings({
-      status: "approved",
-      isPaused: false,
-      isPaidPlacement: true,
-      limit: 6,
-    }),
-    getSession(),
-  ]);
+      }),
+      queryListings({
+        status: "approved",
+        isPaused: false,
+        isPaidPlacement: true,
+        limit: 6,
+      }),
+      getSession(),
+      prisma.siteAnnouncement.findUnique({
+        where: { id: 1 },
+        select: { content: true },
+      }),
+    ]);
   const isAdmin = session?.role === "admin";
   const categoriesWithListings = categories.filter(
     (category) => category._count.listings > 0,
@@ -84,17 +89,35 @@ async function HomeContent() {
         pageTitle="LeadsBuySell — покупка и продажа лидов"
       />
       <section className="rise-in space-y-3 pt-2">
-        <p className="text-sm font-semibold text-[var(--brand-name)]">
-          LeadsBuySell
-        </p>
-        <h1 className="max-w-3xl font-[family-name:var(--font-fraunces)] text-4xl leading-tight sm:text-5xl">
-          Куплю и продам лиды — в одном каталоге
-        </h1>
-        <p className="max-w-2xl text-base leading-relaxed text-[var(--muted)] sm:text-lg">
-          LeadsBuySell — площадка для покупки и продажи лидов. Публикуйте
-          объявления, находите предложения по категориям и географии и
-          связывайтесь с авторами напрямую.
-        </p>
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-center">
+          <div className="space-y-3">
+            <p className="text-sm font-semibold text-[var(--brand-name)]">
+              LeadsBuySell
+            </p>
+            <h1 className="max-w-3xl font-[family-name:var(--font-fraunces)] text-4xl leading-tight sm:text-5xl">
+              Куплю и продам лиды — в одном каталоге
+            </h1>
+            <p className="max-w-2xl text-base leading-relaxed text-[var(--muted)] sm:text-lg">
+              LeadsBuySell — площадка для покупки и продажи лидов. Публикуйте
+              объявления, находите предложения по категориям и географии и
+              связывайтесь с авторами напрямую.
+            </p>
+          </div>
+          {announcement?.content.trim() && (
+            <aside
+              aria-labelledby="home-announcement-title"
+              className="rounded-2xl border border-[var(--line-strong)] bg-[var(--hover-bg)] p-5 text-sm leading-relaxed"
+            >
+              <h2
+                id="home-announcement-title"
+                className="chip badge-announcement mb-2 uppercase"
+              >
+                УВЕДОМЛЕНИЕ ПОЛЬЗОВАТЕЛЯМ
+              </h2>
+              <p className="whitespace-pre-wrap">{announcement.content}</p>
+            </aside>
+          )}
+        </div>
       </section>
 
       {categoriesWithListings.length > 0 && (

@@ -346,6 +346,14 @@ textarea {
   color: var(--sell);
 }
 
+.badge-announcement {
+  background: color-mix(in srgb, var(--brand-name) 18%, var(--bg-elevated));
+  color: var(--brand-name);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--brand-name) 28%, transparent),
+    0 0 14px color-mix(in srgb, var(--brand-name) 24%, transparent);
+}
+
 .badge-pending {
   background: var(--warn-soft);
   color: var(--warn);

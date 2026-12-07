@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { BlogAdmin } from "@/components/BlogAdmin";
+import { SiteAnnouncementAdmin } from "@/components/SiteAnnouncementAdmin";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { formatCountryCode, formatDate, formatDateTime } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
@@ -14,7 +15,8 @@ type Tab =
   | "listings-all"
   | "categories"
   | "users"
-  | "blog";
+  | "blog"
+  | "announcement";
 type AllListingsFilter = "all" | Listing["status"];
 type AdminUser = {
   id: number;
@@ -373,6 +375,7 @@ export default function AdminPage() {
             ["categories", "Категории"],
             ["users", "Пользователи"],
             ["blog", "Блог"],
+            ["announcement", "Уведомление"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -693,6 +696,7 @@ export default function AdminPage() {
       )}
 
       {tab === "blog" && <BlogAdmin categories={categories} />}
+      {tab === "announcement" && <SiteAnnouncementAdmin />}
     </div>
   );
 }

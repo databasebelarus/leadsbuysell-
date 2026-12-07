@@ -128,3 +128,11 @@ model BlogPost {
   @@index([status, publishedAt], map: "blog_posts_status_published_at_idx")
   @@map("blog_posts")
 }
+
+model SiteAnnouncement {
+  id        Int      @id
+  content   String   @db.VarChar(500)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("site_announcements")
+}

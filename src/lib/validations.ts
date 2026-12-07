@@ -76,6 +76,10 @@ export const categorySchema = z.object({
   name: z.string().trim().min(2).max(120),
 });
 
+export const siteAnnouncementSchema = z.object({
+  content: z.string().trim().max(500, "Максимум 500 символов"),
+});
+
 export const moderationSchema = z.object({
   status: z.enum(["approved", "rejected"]),
   rejectionReason: z.string().trim().max(255).optional().nullable(),
