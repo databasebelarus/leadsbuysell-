@@ -93,13 +93,10 @@ async function BlogPageContent({ searchParams }: BlogPageProps) {
         <p className="text-sm font-semibold text-[var(--brand-name)]">
           Блог и база знаний LeadsBuySell
         </p>
-        <h1 className="max-w-3xl font-[family-name:var(--font-fraunces)] text-3xl leading-tight sm:text-4xl">
-          Журнал о лидогенерации и работе с заявками
-        </h1>
-        <p className="max-w-3xl leading-relaxed text-[var(--muted)]">
+        <h1 className="max-w-3xl font-[family-name:var(--font-fraunces)] text-2xl leading-tight sm:text-3xl">
           Практические материалы о качестве трафика, проверке заявок и
           построении B2B-продаж.
-        </p>
+        </h1>
       </header>
 
       {posts.length ? (
