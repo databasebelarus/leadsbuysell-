@@ -53,6 +53,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -111,6 +112,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
   }, [loadPosts]);
 
   function resetForm() {
+    setIsEditorOpen(false);
     setPostId(null);
     setTitle("");
     setSlug("");
@@ -125,6 +127,11 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
     setStatus("draft");
     setError("");
     setNotice("");
+  }
+
+  function startNewPost() {
+    resetForm();
+    setIsEditorOpen(true);
   }
 
   async function editPost(id: number) {
@@ -149,6 +156,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
       setMetaDescription(post.metaDescription ?? "");
       setFaqs(post.faq ?? []);
       setStatus(post.status);
+      setIsEditorOpen(true);
       setNotice("");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (loadError) {
@@ -274,14 +282,18 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
         </p>
       )}
 
+      <div className="flex justify-end">
+        <button type="button" className="btn btn-primary" onClick={startNewPost}>
+          Новая статья
+        </button>
+      </div>
+
+      {isEditorOpen && (
       <form ref={formRef} onSubmit={savePost} className="card-surface space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">
             {postId ? "Редактировать статью" : "Новая статья"}
           </h2>
-          <button type="button" className="btn btn-secondary" onClick={resetForm}>
-            Новая статья
-          </button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -503,6 +515,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
           )}
         </div>
       </form>
+      )}
 
       <section className="space-y-3">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Фильтр статей">
