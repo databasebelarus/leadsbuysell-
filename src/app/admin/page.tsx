@@ -4,11 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ListingBumpControl } from "@/components/ListingBumpControl";
+import { BlogAdmin } from "@/components/BlogAdmin";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { formatCountryCode, formatDate, formatDateTime } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
-type Tab = "listings-pending" | "listings-all" | "categories" | "users";
+type Tab =
+  | "listings-pending"
+  | "listings-all"
+  | "categories"
+  | "users"
+  | "blog";
 type AllListingsFilter = "all" | Listing["status"];
 type AdminUser = {
   id: number;
@@ -366,6 +372,7 @@ export default function AdminPage() {
             ["listings-all", "Все объявления"],
             ["categories", "Категории"],
             ["users", "Пользователи"],
+            ["blog", "Блог"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -684,6 +691,8 @@ export default function AdminPage() {
           </div>
         </section>
       )}
+
+      {tab === "blog" && <BlogAdmin categories={categories} />}
     </div>
   );
 }

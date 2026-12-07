@@ -16,6 +16,12 @@ export function notifyListingIndexNow(
   ]);
 }
 
+export function notifyBlogIndexNow(slug: string) {
+  const paths = [`/blog/${encodeURIComponent(slug)}`, "/blog"];
+  console.info("Submitting blog URLs to IndexNow", paths);
+  return notifyIndexNow(paths);
+}
+
 export async function notifyIndexNow(paths: string[]) {
   const key = process.env.INDEXNOW_KEY;
   if (!key) {

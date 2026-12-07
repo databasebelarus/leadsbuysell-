@@ -24,6 +24,11 @@ enum ModerationStatus {
   rejected
 }
 
+enum BlogPostStatus {
+  draft
+  published
+}
+
 model User {
   id                      Int                      @id @default(autoincrement())
   email                   String                   @unique @db.VarChar(255)
@@ -101,4 +106,25 @@ model Listing {
   @@index([categoryId])
   @@index([userId])
   @@map("listings")
+}
+
+model BlogPost {
+  id                Int            @id @default(autoincrement())
+  slug              String         @unique @db.VarChar(255)
+  title             String         @db.VarChar(255)
+  excerpt           String         @db.Text
+  content           String         @db.LongText
+  coverImage        String?        @map("cover_image") @db.VarChar(500)
+  nicheCategorySlug String?        @map("niche_category_slug") @db.VarChar(100)
+  metaTitle         String?        @map("meta_title") @db.VarChar(255)
+  metaDescription   String?        @map("meta_description") @db.VarChar(500)
+  faq               Json?          @map("faq_json")
+  status            BlogPostStatus @default(draft)
+  readingTimeMin    Int            @default(3) @map("reading_time_min")
+  publishedAt       DateTime?      @map("published_at") @db.DateTime(3)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([status, publishedAt], map: "blog_posts_status_published_at_idx")
+  @@map("blog_posts")
 }

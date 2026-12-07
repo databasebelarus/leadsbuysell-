@@ -158,6 +158,7 @@ export function Header() {
 
   const links = [
     { href: "/catalog", label: "Каталог" },
+    { href: "/blog", label: "Блог" },
     ...(user
       ? [
           { href: "/dashboard", label: "Кабинет объявлений" },

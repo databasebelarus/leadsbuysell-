@@ -201,6 +201,83 @@ textarea {
   text-align: left;
 }
 
+.blog-content {
+  overflow-wrap: anywhere;
+  font-size: 1.05rem;
+  line-height: 1.8;
+}
+
+.blog-content > * + * {
+  margin-top: 1.25rem;
+}
+
+.blog-content h2,
+.blog-content h3,
+.blog-content h4 {
+  margin-top: 2rem;
+  font-family: var(--font-fraunces);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.blog-content h2 {
+  font-size: 1.75rem;
+}
+
+.blog-content h3 {
+  font-size: 1.4rem;
+}
+
+.blog-content a {
+  color: var(--brand-name);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.blog-content ul,
+.blog-content ol {
+  padding-left: 1.5rem;
+}
+
+.blog-content ul {
+  list-style: disc;
+}
+
+.blog-content ol {
+  list-style: decimal;
+}
+
+.blog-content blockquote {
+  border-left: 3px solid var(--brand-name);
+  padding-left: 1rem;
+  color: var(--muted);
+}
+
+.blog-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.blog-content th,
+.blog-content td {
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.75rem;
+}
+
+.blog-content th {
+  background: var(--hover-bg);
+  text-align: left;
+}
+
+.blog-content pre {
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  background: var(--hover-bg);
+  padding: 1rem;
+}
+
 :root[data-theme="dark"] .contact-button--telegram {
   background: #075985;
   color: #e0f2fe;

@@ -7,7 +7,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
 
   const publicListingWhere = { status: "approved" as const, isPaused: false };
-  const [categories, listings] = await Promise.all([
+  const [categories, listings, blogPosts] = await Promise.all([
     prisma.category.findMany({
       where: { listings: { some: publicListingWhere } },
       select: { slug: true },
@@ -18,6 +18,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { id: true, updatedAt: true },
       orderBy: { id: "asc" },
     }),
+    prisma.blogPost.findMany({
+      where: { status: "published" },
+      select: { slug: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+    }),
   ]);
 
   return [
@@ -25,12 +30,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: new URL("/catalog", SITE_URL).toString() },
     { url: new URL("/terms", SITE_URL).toString() },
     { url: new URL("/privacy", SITE_URL).toString() },
+    {
+      url: new URL("/blog", SITE_URL).toString(),
+      lastModified: blogPosts[0]?.updatedAt,
+      priority: 0.8,
+    },
     ...categories.map((category) => ({
       url: new URL(`/categories/${category.slug}`, SITE_URL).toString(),
     })),
     ...listings.map((listing) => ({
       url: new URL(`/listings/${listing.id}`, SITE_URL).toString(),
       lastModified: listing.updatedAt,
+    })),
+    ...blogPosts.map((post) => ({
+      url: new URL(`/blog/${post.slug}`, SITE_URL).toString(),
+      lastModified: post.updatedAt,
+      priority: 0.7,
     })),
   ];
 }

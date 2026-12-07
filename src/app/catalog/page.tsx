@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { CatalogCategoryList } from "@/components/CatalogCategoryList";
 import { prisma } from "@/lib/prisma";
 
@@ -32,7 +33,11 @@ const activeListingWhere = {
   isPaused: false,
 };
 
-export default function CatalogPage() {
+type CatalogPageProps = {
+  searchParams: Promise<{ category?: string | string[] }>;
+};
+
+export default function CatalogPage({ searchParams }: CatalogPageProps) {
   return (
     <Suspense
       fallback={
@@ -41,13 +46,19 @@ export default function CatalogPage() {
         </div>
       }
     >
-      <CatalogContent />
+      <CatalogContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function CatalogContent() {
+async function CatalogContent({ searchParams }: CatalogPageProps) {
   await connection();
+  const query = await searchParams;
+  const category = Array.isArray(query.category)
+    ? query.category[0]
+    : query.category;
+  if (category) redirect(`/categories/${encodeURIComponent(category)}`);
+
   const categories = await prisma.category.findMany({
     orderBy: { name: "asc" },
     include: {

@@ -84,3 +84,52 @@ export const moderationSchema = z.object({
 export const listingPauseSchema = z.object({
   isPaused: z.boolean(),
 });
+
+const faqItemSchema = z.object({
+  question: z.string().trim().min(3).max(255),
+  answer: z.string().trim().min(3).max(2000),
+});
+
+function isSafeCoverImage(value: string) {
+  if (!value) return true;
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export const blogPostSchema = z
+  .object({
+    slug: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug должен быть латиницей"),
+    title: z.string().trim().min(5).max(255),
+    excerpt: z.string().trim().min(30).max(250),
+    content: z.string().max(200_000),
+    coverImage: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(isSafeCoverImage, "Обложка должна быть HTTPS-ссылкой или локальным путём")
+      .optional()
+      .nullable(),
+    nicheCategorySlug: z.string().trim().max(100).optional().nullable(),
+    metaTitle: z.string().trim().max(255).optional().nullable(),
+    metaDescription: z.string().trim().max(500).optional().nullable(),
+    faq: z.array(faqItemSchema).max(20),
+    status: z.enum(["draft", "published"]),
+  })
+  .superRefine((post, ctx) => {
+    if (post.status === "published" && post.content.trim().length < 20) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Добавьте текст статьи перед публикацией",
+        path: ["content"],
+      });
+    }
+  });
