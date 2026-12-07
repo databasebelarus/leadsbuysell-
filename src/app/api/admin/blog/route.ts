@@ -24,11 +24,17 @@ export async function GET(request: Request) {
       publishedAt: true,
       updatedAt: true,
       readingTimeMin: true,
+      _count: { select: { dailyViews: true } },
     },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
   });
 
-  return NextResponse.json({ posts });
+  return NextResponse.json({
+    posts: posts.map(({ _count, ...post }) => ({
+      ...post,
+      viewCount: _count.dailyViews,
+    })),
+  });
 }
 
 export async function POST(request: Request) {

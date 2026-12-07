@@ -124,9 +124,20 @@ model BlogPost {
   publishedAt       DateTime?      @map("published_at") @db.DateTime(3)
   updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
   createdAt         DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  dailyViews        BlogPostDailyView[]
 
   @@index([status, publishedAt], map: "blog_posts_status_published_at_idx")
   @@map("blog_posts")
+}
+
+model BlogPostDailyView {
+  postId      Int      @map("post_id")
+  viewedOn    DateTime @map("viewed_on") @db.Date
+  visitorHash String   @map("visitor_hash") @db.Char(64)
+  post        BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, viewedOn, visitorHash])
+  @@map("blog_post_daily_views")
 }
 
 model SiteAnnouncement {

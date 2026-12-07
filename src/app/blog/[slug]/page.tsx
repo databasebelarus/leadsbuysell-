@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { BlogViewTracker } from "@/components/BlogViewTracker";
 import { ListingCard } from "@/components/ListingCard";
 import {
   parseBlogFaq,
@@ -169,6 +170,7 @@ async function BlogArticleContent({ params }: ArticlePageProps) {
 
   return (
     <article className="container max-w-4xl space-y-6">
+      <BlogViewTracker slug={post.slug} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(articleJsonLd) }}

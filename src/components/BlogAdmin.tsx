@@ -16,6 +16,7 @@ type BlogPostSummary = {
   publishedAt: string | null;
   updatedAt: string;
   readingTimeMin: number;
+  viewCount: number;
 };
 type BlogPostEditor = BlogPostSummary & {
   content: string;
@@ -544,6 +545,8 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
                   <h3 className="font-semibold">{post.title}</h3>
                   <p className="text-sm text-[var(--muted)]">
                     /blog/{post.slug} · {post.status === "published" ? "Опубликовано" : "Черновик"}
+                    {" · Уникальных просмотров: "}
+                    {post.viewCount}
                     {post.publishedAt
                       ? ` · ${new Intl.DateTimeFormat("ru-RU").format(new Date(post.publishedAt))}`
                       : ""}
