@@ -30,10 +30,11 @@ type ListingWithContacts = {
   contactWhatsapp: string | null;
   sortAt: Date;
   lastRefreshedAt: Date;
+  contentUpdatedAt: Date | null;
 };
 type ListingContactKeys = Exclude<
   keyof ListingWithContacts,
-  "locations" | "sortAt" | "lastRefreshedAt"
+  "locations" | "sortAt" | "lastRefreshedAt" | "contentUpdatedAt"
 >;
 
 export function serializeListing<T extends ListingWithContacts>(
@@ -50,10 +51,12 @@ export function serializeListing<T extends ListingWithContacts>(
     contactWhatsapp,
     sortAt,
     lastRefreshedAt,
+    contentUpdatedAt,
     ...publicListing
   } = listing;
   void sortAt;
   void lastRefreshedAt;
+  void contentUpdatedAt;
 
   return {
     ...publicListing,

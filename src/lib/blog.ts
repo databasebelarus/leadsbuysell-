@@ -7,6 +7,14 @@ const markdown = new MarkdownIt({
   typographer: true,
 });
 
+export function formatBlogTitle(metaTitle: string | null, title: string) {
+  const baseTitle = (metaTitle || title).trim();
+  const suffix = " | Блог LeadsBuySell";
+  return baseTitle.toLowerCase().endsWith(suffix.toLowerCase())
+    ? baseTitle
+    : `${baseTitle}${suffix}`;
+}
+
 const sanitizeOptions: sanitizeHtml.IOptions = {
   allowedTags: [
     "p",

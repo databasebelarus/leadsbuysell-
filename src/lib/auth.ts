@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import type { Role } from "@/generated/prisma/enums";
 import { prisma } from "./prisma";
 
@@ -77,9 +77,7 @@ export function clearAuthCookie(response: NextResponse) {
   });
 }
 
-export async function getSession(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
+async function getSessionFromToken(token: string | undefined): Promise<SessionUser | null> {
   if (!token) return null;
   const session = await verifyToken(token);
   if (!session) return null;
@@ -93,6 +91,15 @@ export async function getSession(): Promise<SessionUser | null> {
     select: { id: true, email: true, name: true, role: true },
   });
   return user;
+}
+
+export async function getSession(): Promise<SessionUser | null> {
+  const cookieStore = await cookies();
+  return getSessionFromToken(cookieStore.get(COOKIE_NAME)?.value);
+}
+
+export async function getRequestSession(request: NextRequest): Promise<SessionUser | null> {
+  return getSessionFromToken(request.cookies.get(COOKIE_NAME)?.value);
 }
 
 export async function requireUser() {

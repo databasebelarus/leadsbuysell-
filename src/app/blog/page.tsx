@@ -4,9 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { formatDate } from "@/lib/format";
+import { BLOG_PAGE_SIZE, isPageOutOfRange, parsePage } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 
-const PAGE_SIZE = 9;
 export const instant = false;
 
 const pageDescription =
@@ -15,11 +15,6 @@ const pageDescription =
 type BlogPageProps = {
   searchParams: Promise<{ page?: string | string[] }>;
 };
-
-function parsePage(value: string | string[] | undefined) {
-  const page = Number(Array.isArray(value) ? value[0] : value ?? "1");
-  return Number.isSafeInteger(page) && page > 0 ? page : 1;
-}
 
 export async function generateMetadata({
   searchParams,
@@ -58,13 +53,13 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
         readingTimeMin: true,
       },
       orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      skip: (page - 1) * BLOG_PAGE_SIZE,
+      take: BLOG_PAGE_SIZE,
     }),
     prisma.blogPost.count({ where: { status: "published" } }),
   ]);
-  const totalPages = Math.ceil(total / PAGE_SIZE);
-  if (page > Math.max(totalPages, 1)) notFound();
+  const totalPages = Math.ceil(total / BLOG_PAGE_SIZE);
+  if (isPageOutOfRange(page, total, BLOG_PAGE_SIZE)) notFound();
 
   return (
     <div className="container space-y-6">

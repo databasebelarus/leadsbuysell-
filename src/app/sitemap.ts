@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
     prisma.listing.findMany({
       where: publicListingWhere,
-      select: { id: true, updatedAt: true },
+      select: { id: true, contentUpdatedAt: true },
       orderBy: { id: "asc" },
     }),
     prisma.blogPost.findMany({
@@ -40,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     ...listings.map((listing) => ({
       url: new URL(`/listings/${listing.id}`, SITE_URL).toString(),
-      lastModified: listing.updatedAt,
+      lastModified: listing.contentUpdatedAt ?? undefined,
     })),
     ...blogPosts.map((post) => ({
       url: new URL(`/blog/${post.slug}`, SITE_URL).toString(),

@@ -28,7 +28,7 @@ export async function generateMetadata({
   await connection();
   const { id } = await params;
   const listingId = Number(id);
-  if (!Number.isSafeInteger(listingId) || listingId <= 0) {
+  if (!Number.isSafeInteger(listingId) || listingId <= 0 || listingId > 2147483647) {
     return {
       title: "Объявление не найдено",
       robots: { index: false, follow: false },
@@ -81,7 +81,7 @@ export default async function ListingDetailPage({
   await connection();
   const { id } = await params;
   const listingId = Number(id);
-  if (!Number.isFinite(listingId)) notFound();
+  if (!Number.isSafeInteger(listingId) || listingId <= 0 || listingId > 2147483647) notFound();
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },

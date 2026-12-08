@@ -4,11 +4,10 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ListingCard } from "@/components/ListingCard";
 import { listingActivityOrder, listingPublicInclude, serializeListing } from "@/lib/listings";
+import { CATEGORY_PAGE_SIZE, isPageOutOfRange, parsePage } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/site";
 import type { Listing } from "@/lib/types";
-
-const PAGE_SIZE = 12;
 
 export const instant = false;
 
@@ -21,11 +20,6 @@ type CategoryPageProps = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ page?: string | string[] }>;
 };
-
-function parsePage(value: string | string[] | undefined) {
-  const page = Number(Array.isArray(value) ? value[0] : value ?? "1");
-  return Number.isSafeInteger(page) && page > 0 ? page : 1;
-}
 
 async function findCategory(slug: string) {
   return prisma.category.findUnique({
@@ -63,8 +57,7 @@ export async function generateMetadata({
 
   const page = parsePage(query.page);
   const listingCount = category._count.listings;
-  const totalPages = Math.ceil(listingCount / PAGE_SIZE);
-  if (page > Math.max(totalPages, 1)) notFound();
+  if (isPageOutOfRange(page, listingCount, CATEGORY_PAGE_SIZE)) notFound();
 
   const title = `Лиды в категории «${category.name}»`;
   const description =
@@ -103,16 +96,16 @@ export default async function CategoryPage({
   if (!category) notFound();
 
   const total = category._count.listings;
-  const totalPages = Math.ceil(total / PAGE_SIZE);
-  if (page > Math.max(totalPages, 1)) notFound();
+  const totalPages = Math.ceil(total / CATEGORY_PAGE_SIZE);
+  if (isPageOutOfRange(page, total, CATEGORY_PAGE_SIZE)) notFound();
 
   const [rawListings, otherCategories] = await Promise.all([
     prisma.listing.findMany({
       where: { ...activeListingWhere, categoryId: category.id },
       include: listingPublicInclude,
       orderBy: listingActivityOrder,
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      skip: (page - 1) * CATEGORY_PAGE_SIZE,
+      take: CATEGORY_PAGE_SIZE,
     }),
     prisma.category.findMany({
       where: {

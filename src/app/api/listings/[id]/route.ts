@@ -127,6 +127,7 @@ export async function PUT(
   const listing = await prisma.listing.update({
     where: { id: listingId },
     data: {
+      contentUpdatedAt: new Date(),
       ...(existing.userId === user!.id
         ? { lastRefreshedAt: new Date() }
         : {}),

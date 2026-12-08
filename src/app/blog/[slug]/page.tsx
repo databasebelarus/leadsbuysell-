@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { BlogViewTracker } from "@/components/BlogViewTracker";
 import { ListingCard } from "@/components/ListingCard";
 import {
+  formatBlogTitle,
   parseBlogFaq,
   safeJsonLd,
   splitBlogMarkdown,
@@ -33,7 +34,7 @@ export async function generateMetadata({
   const post = await findPublishedPost(slug);
   if (!post) notFound();
 
-  const title = `${post.metaTitle || post.title} | Блог LeadsBuySell`;
+  const title = formatBlogTitle(post.metaTitle, post.title);
   const description = post.metaDescription || post.excerpt;
   const canonical = `/blog/${post.slug}`;
   const images = post.coverImage
