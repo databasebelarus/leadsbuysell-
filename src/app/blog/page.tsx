@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { connection } from "next/server";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
 const PAGE_SIZE = 9;
+export const instant = false;
+
 const pageDescription =
   "Практические материалы о лидогенерации, качестве трафика, проверке заявок и B2B-продажах.";
 
@@ -40,21 +41,7 @@ export async function generateMetadata({
   };
 }
 
-export default function BlogPage({ searchParams }: BlogPageProps) {
-  return (
-    <Suspense
-      fallback={
-        <div className="container">
-          <div className="skeleton h-64 w-full" />
-        </div>
-      }
-    >
-      <BlogPageContent searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-async function BlogPageContent({ searchParams }: BlogPageProps) {
+export default async function BlogPage({ searchParams }: BlogPageProps) {
   await connection();
   const { page: pageParam } = await searchParams;
   const page = parsePage(pageParam);

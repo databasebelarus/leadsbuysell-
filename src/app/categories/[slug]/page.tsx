@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -10,6 +9,8 @@ import { SITE_URL } from "@/lib/site";
 import type { Listing } from "@/lib/types";
 
 const PAGE_SIZE = 12;
+
+export const instant = false;
 
 const activeListingWhere = {
   status: "approved" as const,
@@ -90,30 +91,13 @@ export async function generateMetadata({
   };
 }
 
-export default function CategoryPage({
+export default async function CategoryPage({
   params,
   searchParams,
 }: CategoryPageProps) {
-  return (
-    <Suspense
-      fallback={
-        <div className="container">
-          <div className="skeleton h-64 w-full" />
-        </div>
-      }
-    >
-      <CategoryContent params={params} searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-async function CategoryContent({
-  params,
-  searchParams,
-}: CategoryPageProps) {
+  await connection();
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const page = parsePage(query.page);
-  await connection();
 
   const category = await findCategory(slug);
   if (!category) notFound();

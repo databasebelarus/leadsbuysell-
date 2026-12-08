@@ -9,6 +9,8 @@ const catalogDescription =
   "Смотрите объявления о покупке и продаже лидов по категориям. Выбирайте подходящие предложения по тематике и переходите к подробностям.";
 const catalogSocialTitle = "Каталог лидов — LeadsBuySell";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Каталог лидов",
   description: catalogDescription,
@@ -37,27 +39,23 @@ type CatalogPageProps = {
   searchParams: Promise<{ category?: string | string[] }>;
 };
 
-export default function CatalogPage({ searchParams }: CatalogPageProps) {
-  return (
-    <Suspense
-      fallback={
-        <div className="container">
-          <div className="skeleton h-64 w-full" />
-        </div>
-      }
-    >
-      <CatalogContent searchParams={searchParams} />
-    </Suspense>
-  );
+function CategoryRedirect({ category }: { category: string }) {
+  return redirect(`/categories/${encodeURIComponent(category)}`);
 }
 
-async function CatalogContent({ searchParams }: CatalogPageProps) {
+export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   await connection();
   const query = await searchParams;
   const category = Array.isArray(query.category)
     ? query.category[0]
     : query.category;
-  if (category) redirect(`/categories/${encodeURIComponent(category)}`);
+  if (category) {
+    return (
+      <Suspense fallback={null}>
+        <CategoryRedirect category={category} />
+      </Suspense>
+    );
+  }
 
   const categories = await prisma.category.findMany({
     orderBy: { name: "asc" },

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { connection } from "next/server";
 import { BlogViewTracker } from "@/components/BlogViewTracker";
 import { ListingCard } from "@/components/ListingCard";
@@ -17,6 +16,8 @@ import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/site";
 
 type ArticlePageProps = { params: Promise<{ slug: string }> };
+
+export const instant = false;
 
 async function findPublishedPost(slug: string) {
   return prisma.blogPost.findFirst({
@@ -61,21 +62,7 @@ export async function generateMetadata({
   };
 }
 
-export default function BlogArticlePage({ params }: ArticlePageProps) {
-  return (
-    <Suspense
-      fallback={
-        <div className="container">
-          <div className="skeleton h-64 w-full" />
-        </div>
-      }
-    >
-      <BlogArticleContent params={params} />
-    </Suspense>
-  );
-}
-
-async function BlogArticleContent({ params }: ArticlePageProps) {
+export default async function BlogArticlePage({ params }: ArticlePageProps) {
   await connection();
   const { slug } = await params;
   const post = await findPublishedPost(slug);

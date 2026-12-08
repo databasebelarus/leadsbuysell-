@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -20,6 +19,8 @@ import type { Listing } from "@/lib/types";
 type ListingDetailPageProps = {
   params: Promise<{ id: string }>;
 };
+
+export const instant = false;
 
 export async function generateMetadata({
   params,
@@ -74,27 +75,9 @@ export async function generateMetadata({
   };
 }
 
-export default function ListingDetailPage({
+export default async function ListingDetailPage({
   params,
 }: ListingDetailPageProps) {
-  return (
-    <Suspense
-      fallback={
-        <div className="container">
-          <div className="skeleton h-64 w-full" />
-        </div>
-      }
-    >
-      <ListingDetailContent params={params} />
-    </Suspense>
-  );
-}
-
-async function ListingDetailContent({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
   await connection();
   const { id } = await params;
   const listingId = Number(id);
