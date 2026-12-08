@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { fetchSessionUser } from "@/lib/client-session";
+import { readJsonResponse } from "@/lib/client-json";
 import type { SessionUser } from "@/lib/types";
 
 export function Header() {
@@ -28,10 +30,11 @@ export function Header() {
       document.documentElement.dataset.theme = savedTheme;
     }
 
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data) => setUser(data.user ?? null))
-      .catch(() => setUser(null));
+    let active = true;
+    void fetchSessionUser().then((currentUser) => {
+      if (active) setUser(currentUser);
+    });
+    return () => { active = false; };
   }, [pathname]);
 
   useEffect(() => {
@@ -98,7 +101,7 @@ export function Header() {
         if (!response.ok) {
           throw new Error("Не удалось обновить счётчик модерации");
         }
-        const data: unknown = await response.json();
+        const data = await readJsonResponse(response);
         if (
           typeof data !== "object" ||
           data === null ||

@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -31,24 +30,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomePage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="container">
-          <div className="skeleton h-40 w-full" />
-        </div>
-      }
-    >
-      <HomeContent />
-    </Suspense>
-  );
-}
+export const instant = false;
 
-async function HomeContent() {
+export default async function HomePage() {
   await connection();
   const activeListingWhere = { status: "approved" as const, isPaused: false };
-  const [categories, paidPlacementResult, session, announcement] =
+  const [categories, paidPlacementResult, initialResult, session, announcement] =
     await Promise.all([
       prisma.category.findMany({
         orderBy: { name: "asc" },
@@ -64,6 +51,12 @@ async function HomeContent() {
         isPaidPlacement: true,
         limit: 6,
       }),
+      queryListings({
+        status: "approved",
+        isPaused: false,
+        isPaidPlacement: false,
+        limit: 12,
+      }),
       getSession(),
       prisma.siteAnnouncement.findUnique({
         where: { id: 1 },
@@ -75,6 +68,12 @@ async function HomeContent() {
     (category) => category._count.listings > 0,
   );
   const paidListings = paidPlacementResult.items.map((listing) => ({
+    ...listing,
+    createdAt: listing.createdAt.toISOString(),
+    updatedAt: listing.updatedAt.toISOString(),
+    bumpedAt: listing.bumpedAt?.toISOString() ?? null,
+  }));
+  const initialListings = initialResult.items.map((listing) => ({
     ...listing,
     createdAt: listing.createdAt.toISOString(),
     updatedAt: listing.updatedAt.toISOString(),
@@ -184,7 +183,12 @@ async function HomeContent() {
         )}
       </section>
 
-      <ListingFeed categories={categories} isAdmin={isAdmin} />
+      <ListingFeed
+        categories={categories}
+        isAdmin={isAdmin}
+        initialListings={initialListings}
+        initialHasMore={initialResult.hasMore}
+      />
     </div>
   );
 }

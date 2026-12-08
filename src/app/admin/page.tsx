@@ -8,6 +8,7 @@ import { BlogAdmin } from "@/components/BlogAdmin";
 import { SiteAnnouncementAdmin } from "@/components/SiteAnnouncementAdmin";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { ThumbIcon } from "@/components/ThumbIcon";
+import { fetchSessionUser } from "@/lib/client-session";
 import { formatCountryCode, formatDate, formatDateTime } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
@@ -102,12 +103,12 @@ export default function AdminPage() {
   }, [userSearch, usersPage]);
 
   const reload = useCallback(async () => {
-    const me = await fetch("/api/auth/me").then((r) => r.json());
-    if (!me.user || me.user.role !== "admin") {
+    const me = await fetchSessionUser();
+    if (!me || me.role !== "admin") {
       router.replace("/login");
       return;
     }
-    setUser(me.user);
+    setUser(me);
 
     const [p, a, approved, rejected, active, c] = await Promise.all([
       fetch("/api/admin/listings?status=pending&limit=50").then((res) => res.json()),

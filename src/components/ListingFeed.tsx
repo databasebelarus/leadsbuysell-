@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readJsonResponse } from "@/lib/client-json";
 import type { Category, Listing } from "@/lib/types";
 import { CatalogFilters, type CatalogFilterState } from "./CatalogFilters";
 import { ListingCard } from "./ListingCard";
@@ -22,9 +23,13 @@ function buildQuery(filters: CatalogFilterState, offset: number) {
 export function ListingFeed({
   categories,
   isAdmin = false,
+  initialListings,
+  initialHasMore,
 }: {
   categories: Category[];
   isAdmin?: boolean;
+  initialListings: Listing[];
+  initialHasMore: boolean;
 }) {
   const [filters, setFilters] = useState<CatalogFilterState>({
     type: "",
@@ -32,40 +37,54 @@ export function ListingFeed({
     locations: [],
     q: "",
   });
-  const [items, setItems] = useState<Listing[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<Listing[]>(initialListings);
+  const [offset, setOffset] = useState(initialListings.length);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [, startTransition] = useTransition();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const loadingRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSequenceRef = useRef(0);
   const requestControllerRef = useRef<AbortController | null>(null);
+  const initialFiltersRef = useRef(filters);
+  const appliedFiltersRef = useRef(filters);
 
   const load = useCallback(
     async (nextOffset: number, reset: boolean, currentFilters: CatalogFilterState) => {
       if (loadingRef.current) return;
       loadingRef.current = true;
+      if (reset) appliedFiltersRef.current = currentFilters;
       const requestSequence = requestSequenceRef.current;
       const controller = new AbortController();
       requestControllerRef.current = controller;
       setLoading(true);
       setError("");
       try {
-        const res = await fetch(
-          `/api/listings?${buildQuery(currentFilters, nextOffset)}`,
-          { signal: controller.signal },
-        );
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Ошибка загрузки");
-        startTransition(() => {
-          if (requestSequence !== requestSequenceRef.current) return;
-          setItems((prev) => (reset ? data.items : [...prev, ...data.items]));
-          setOffset(nextOffset + data.items.length);
-          setHasMore(Boolean(data.hasMore));
-        });
+        let res: Response;
+        try {
+          res = await fetch(
+            `/api/listings?${buildQuery(currentFilters, nextOffset)}`,
+            { signal: controller.signal },
+          );
+        } catch (e) {
+          if (controller.signal.aborted) throw e;
+          throw new Error("Не удалось загрузить объявления. Проверьте соединение.");
+        }
+        const data = await readJsonResponse(res, "Не удалось загрузить объявления");
+        if (
+          typeof data !== "object" || data === null ||
+          !("items" in data) || !Array.isArray(data.items) ||
+          !("hasMore" in data) || typeof data.hasMore !== "boolean"
+        ) {
+          throw new Error("Получен некорректный ответ при загрузке объявлений");
+        }
+        const newItems: Listing[] = data.items;
+        const more = data.hasMore;
+        if (requestSequence !== requestSequenceRef.current) return;
+        setItems((prev) => (reset ? newItems : [...prev, ...newItems]));
+        setOffset(nextOffset + newItems.length);
+        setHasMore(more);
       } catch (e) {
         if (
           requestSequence === requestSequenceRef.current &&
@@ -92,11 +111,13 @@ export function ListingFeed({
     loadingRef.current = false;
     setItems([]);
     setOffset(0);
+    setOffset(0);
     setHasMore(true);
     void load(0, true, filters);
   }, [filters, load]);
 
   useEffect(() => {
+    if (filters === initialFiltersRef.current) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       requestSequenceRef.current += 1;
@@ -119,7 +140,11 @@ export function ListingFeed({
     if (!node) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasMore && !loadingRef.current) {
+        if (
+          entries[0]?.isIntersecting &&
+          filters === appliedFiltersRef.current &&
+          hasMore && !error && !loading && !loadingRef.current
+        ) {
           void load(offset, false, filters);
         }
       },
@@ -127,7 +152,7 @@ export function ListingFeed({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [filters, hasMore, load, offset]);
+  }, [error, filters, hasMore, load, loading, offset]);
 
   return (
     <div className="space-y-5">
@@ -138,9 +163,12 @@ export function ListingFeed({
       />
 
       {error && (
-        <p className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
-          {error}
-        </p>
+        <div role="alert" className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
+          <p>{error}</p>
+          <button type="button" className="mt-2 underline" onClick={() => void load(offset, items.length === 0, filters)}>
+            Попробовать ещё раз
+          </button>
+        </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -154,7 +182,7 @@ export function ListingFeed({
         ))}
       </div>
 
-      {!loading && items.length === 0 && (
+      {!loading && !error && items.length === 0 && (
         <p className="card-surface p-6 text-center text-[var(--muted)]">
           Объявлений по выбранным фильтрам пока нет.
         </p>

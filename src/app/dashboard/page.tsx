@@ -9,6 +9,7 @@ import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { ListingPauseControl } from "@/components/ListingPauseControl";
 import { ListingForm } from "@/components/ListingForm";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
+import { fetchSessionUser } from "@/lib/client-session";
 import { formatDate } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
@@ -27,12 +28,12 @@ export default function DashboardPage() {
   const [listingNotice, setListingNotice] = useState("");
 
   const reload = useCallback(async () => {
-    const me = await fetch("/api/auth/me").then((r) => r.json());
-    if (!me.user) {
+    const me = await fetchSessionUser();
+    if (!me) {
       router.replace("/login");
       return;
     }
-    setUser(me.user);
+    setUser(me);
 
     const [cats, mine] = await Promise.all([
       fetch("/api/categories").then((r) => r.json()),
