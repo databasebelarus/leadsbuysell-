@@ -12,7 +12,7 @@ import {
   splitBlogMarkdown,
 } from "@/lib/blog";
 import { formatDate } from "@/lib/format";
-import { listingPublicInclude, serializeListing } from "@/lib/listings";
+import { listingActivityOrder, listingPublicInclude, serializeListing } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/site";
 
@@ -105,7 +105,7 @@ async function BlogArticleContent({ params }: ArticlePageProps) {
             isPaused: false,
           },
           include: listingPublicInclude,
-          orderBy: [{ bumpedAt: "desc" }, { createdAt: "desc" }],
+          orderBy: listingActivityOrder,
           take: 3,
         })
       : Promise.resolve([]),

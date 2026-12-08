@@ -29,7 +29,7 @@ export async function bumpListing(
 
   const updated = await prisma.listing.updateMany({
     where,
-    data: { bumpedAt: now, lastRefreshedAt: now },
+    data: { bumpedAt: now, sortAt: now, lastRefreshedAt: now },
   });
   if (updated.count === 1) return { ok: true, bumpedAt: now };
 

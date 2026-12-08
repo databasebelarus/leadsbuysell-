@@ -12,17 +12,28 @@ export const listingPublicInclude = {
   },
 } satisfies Prisma.ListingInclude;
 
+export const listingActivityOrder = [
+  { sortAt: "desc" },
+  { id: "desc" },
+] satisfies Prisma.ListingOrderByWithRelationInput[];
+
+export const listingCreatedOrder = [
+  { createdAt: "desc" },
+  { id: "desc" },
+] satisfies Prisma.ListingOrderByWithRelationInput[];
+
 type ListingWithContacts = {
   locations: unknown;
   contactTelegram: string | null;
   contactPhone: string | null;
   contactEmail: string | null;
   contactWhatsapp: string | null;
+  sortAt: Date;
   lastRefreshedAt: Date;
 };
 type ListingContactKeys = Exclude<
   keyof ListingWithContacts,
-  "locations" | "lastRefreshedAt"
+  "locations" | "sortAt" | "lastRefreshedAt"
 >;
 
 export function serializeListing<T extends ListingWithContacts>(
@@ -37,9 +48,11 @@ export function serializeListing<T extends ListingWithContacts>(
     contactPhone,
     contactEmail,
     contactWhatsapp,
+    sortAt,
     lastRefreshedAt,
     ...publicListing
   } = listing;
+  void sortAt;
   void lastRefreshedAt;
 
   return {
@@ -64,6 +77,7 @@ type ListFilters = {
   limit?: number;
   offset?: number;
   includeContacts?: boolean;
+  order?: "activity" | "created";
 };
 
 export async function queryListings(filters: ListFilters) {
@@ -91,12 +105,16 @@ export async function queryListings(filters: ListFilters) {
   const locationFilter = filters.locations?.filter(Boolean) ?? [];
   const fetchTake = locationFilter.length ? Math.min(offset + limit + 200, 500) : limit;
   const fetchSkip = locationFilter.length ? 0 : offset;
+  const orderBy: Prisma.ListingOrderByWithRelationInput[] =
+    filters.order === "created"
+      ? listingCreatedOrder
+      : listingActivityOrder;
 
   const [rawItems, totalRaw] = await Promise.all([
     prisma.listing.findMany({
       where,
       include: listingPublicInclude,
-      orderBy: [{ bumpedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      orderBy,
       skip: fetchSkip,
       take: fetchTake,
     }),
@@ -117,11 +135,7 @@ export async function queryListings(filters: ListFilters) {
         ? await prisma.listing.findMany({
             where,
             select: { id: true, locations: true },
-            orderBy: [
-              { bumpedAt: "desc" },
-              { createdAt: "desc" },
-              { id: "desc" },
-            ],
+            orderBy,
           })
         : filtered.map((f) => ({ id: f.id, locations: f.locations }));
 

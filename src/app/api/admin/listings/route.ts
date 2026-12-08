@@ -13,11 +13,14 @@ export async function GET(request: Request) {
     | "rejected"
     | null;
   const isPausedParam = searchParams.get("isPaused");
+  const q = searchParams.get("q")?.trim() || undefined;
   const limit = Number(searchParams.get("limit") ?? 50);
   const offset = Number(searchParams.get("offset") ?? 0);
 
   const result = await queryListings({
     includeContacts: true,
+    order: "created",
+    q,
     status: status ?? undefined,
     isPaused:
       isPausedParam === "true"

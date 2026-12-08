@@ -35,6 +35,15 @@ type AdminUser = {
 };
 
 const USERS_PAGE_SIZE = 50;
+const LISTINGS_SEARCH_PAGE_SIZE = 50;
+
+type ListingSearchResult = {
+  key: string;
+  items: Listing[];
+  total: number;
+  hasMore: boolean;
+  error?: string;
+};
 
 export default function AdminPage() {
   const router = useRouter();
@@ -50,6 +59,11 @@ export default function AdminPage() {
   const [rejectedListingsTotal, setRejectedListingsTotal] = useState(0);
   const [allListingsFilter, setAllListingsFilter] =
     useState<AllListingsFilter>("all");
+  const [listingSearch, setListingSearch] = useState("");
+  const [listingSearchPage, setListingSearchPage] = useState(0);
+  const [listingSearchRevision, setListingSearchRevision] = useState(0);
+  const [listingSearchResult, setListingSearchResult] =
+    useState<ListingSearchResult | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeListingsTotal, setActiveListingsTotal] = useState(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -119,6 +133,7 @@ export default function AdminPage() {
     setRejectedListingsTotal(rejected.total ?? 0);
     setActiveListingsTotal(active.total ?? 0);
     setCategories(c.categories ?? []);
+    setListingSearchRevision((revision) => revision + 1);
     setLoading(false);
   }, [router]);
 
@@ -131,6 +146,56 @@ export default function AdminPage() {
       void Promise.resolve().then(reloadUsers);
     }
   }, [reloadUsers, user]);
+
+  const listingSearchQuery = listingSearch.trim();
+  const listingSearchKey = JSON.stringify([
+    listingSearchQuery,
+    allListingsFilter,
+    listingSearchPage,
+    listingSearchRevision,
+  ]);
+  useEffect(() => {
+    if (user?.role !== "admin" || tab !== "listings-all" || !listingSearchQuery) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          q: listingSearchQuery,
+          limit: String(LISTINGS_SEARCH_PAGE_SIZE),
+          offset: String(listingSearchPage * LISTINGS_SEARCH_PAGE_SIZE),
+        });
+        if (allListingsFilter !== "all") params.set("status", allListingsFilter);
+        const response = await fetch(`/api/admin/listings?${params}`, {
+          signal: controller.signal,
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Не удалось выполнить поиск объявлений");
+        if (!controller.signal.aborted) {
+          setListingSearchResult({
+            key: listingSearchKey,
+            items: data.items,
+            total: data.total,
+            hasMore: data.hasMore,
+          });
+        }
+      } catch (e) {
+        if (!controller.signal.aborted) {
+          setListingSearchResult({
+            key: listingSearchKey,
+            items: [],
+            total: 0,
+            hasMore: false,
+            error: e instanceof Error ? e.message : "Не удалось выполнить поиск объявлений",
+          });
+        }
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [allListingsFilter, listingSearchKey, listingSearchPage, listingSearchQuery, tab, user?.role]);
 
   useEffect(() => {
     if (user?.role !== "admin" || tab !== "users") return;
@@ -148,7 +213,11 @@ export default function AdminPage() {
     rejected: rejectedListings,
     pending,
   };
-  const filteredAllListings = allListingsByFilter[allListingsFilter];
+  const currentSearchResult =
+    listingSearchResult?.key === listingSearchKey ? listingSearchResult : null;
+  const filteredAllListings = listingSearchQuery
+    ? currentSearchResult?.items ?? []
+    : allListingsByFilter[allListingsFilter];
   const allListingFilters: {
     status: AllListingsFilter;
     label: string;
@@ -442,12 +511,38 @@ export default function AdminPage() {
                     : "btn-secondary"
                 }`}
                 aria-pressed={allListingsFilter === filter.status}
-                onClick={() => setAllListingsFilter(filter.status)}
+                onClick={() => {
+                  setAllListingsFilter(filter.status);
+                  setListingSearchPage(0);
+                }}
               >
                 {filter.label} <span>({filter.count})</span>
               </button>
             ))}
           </div>
+          <input
+            type="search"
+            className="min-h-11 w-full rounded-xl border border-[var(--line)] px-3 sm:max-w-md"
+            value={listingSearch}
+            onChange={(e) => {
+              setListingSearch(e.target.value);
+              setListingSearchPage(0);
+            }}
+            placeholder="Поиск по заголовку и тексту"
+            aria-label="Поиск объявлений по заголовку и тексту"
+          />
+          {listingSearchQuery && (
+            <p
+              className={`text-sm ${currentSearchResult?.error ? "text-[var(--danger)]" : "text-[var(--muted)]"}`}
+              role={currentSearchResult?.error ? "alert" : "status"}
+            >
+              {!currentSearchResult
+                ? "Поиск объявлений…"
+                : currentSearchResult.error
+                  ? currentSearchResult.error
+                  : `Найдено объявлений: ${currentSearchResult.total}`}
+            </p>
+          )}
           <div className="space-y-3">
             {filteredAllListings.map((listing) => (
               <AdminListingCard
@@ -486,12 +581,34 @@ export default function AdminPage() {
                 onBumped={() => void reload()}
               />
             ))}
-            {!filteredAllListings.length && (
-              <p className="card-surface p-4 text-[var(--muted)]">
-                Нет объявлений в выбранном разделе
-              </p>
-            )}
+            {!filteredAllListings.length &&
+              (!listingSearchQuery || (currentSearchResult && !currentSearchResult.error)) && (
+                <p className="card-surface p-4 text-[var(--muted)]">
+                  {listingSearchQuery ? "Объявления не найдены" : "Нет объявлений в выбранном разделе"}
+                </p>
+              )}
           </div>
+          {listingSearchQuery && currentSearchResult && !currentSearchResult.error &&
+            (listingSearchPage > 0 || currentSearchResult.hasMore) && (
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={listingSearchPage === 0}
+                  onClick={() => setListingSearchPage((page) => page - 1)}
+                >
+                  Назад
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={!currentSearchResult.hasMore}
+                  onClick={() => setListingSearchPage((page) => page + 1)}
+                >
+                  Далее
+                </button>
+              </div>
+            )}
         </div>
       )}
 

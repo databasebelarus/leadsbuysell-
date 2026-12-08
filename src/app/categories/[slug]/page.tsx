@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ListingCard } from "@/components/ListingCard";
-import { listingPublicInclude, serializeListing } from "@/lib/listings";
+import { listingActivityOrder, listingPublicInclude, serializeListing } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/site";
 import type { Listing } from "@/lib/types";
@@ -126,7 +126,7 @@ async function CategoryContent({
     prisma.listing.findMany({
       where: { ...activeListingWhere, categoryId: category.id },
       include: listingPublicInclude,
-      orderBy: [{ bumpedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      orderBy: listingActivityOrder,
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
