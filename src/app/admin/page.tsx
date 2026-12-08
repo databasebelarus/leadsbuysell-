@@ -30,6 +30,7 @@ type AdminUser = {
   lastLoginCountry: string | null;
   isOnline: boolean;
   _count: { listings: number };
+  rating: { positive: number; negative: number };
 };
 
 const USERS_PAGE_SIZE = 50;
@@ -569,6 +570,7 @@ export default function AdminPage() {
                   <th className="p-3 font-medium">На сайте</th>
                   <th className="p-3 font-medium">Email</th>
                   <th className="p-3 font-medium">Объявления</th>
+                  <th className="p-3 font-medium">Рейтинг</th>
                   <th className="p-3 font-medium">Статус</th>
                   <th className="p-3 font-medium">Действие</th>
                 </tr>
@@ -623,6 +625,15 @@ export default function AdminPage() {
                     </td>
                     <td className="p-3">{account.emailVerifiedAt ? "Подтверждён" : "Не подтверждён"}</td>
                     <td className="p-3">{account._count.listings}</td>
+                    <td className="p-3 whitespace-nowrap">
+                      <p>
+                        {account.rating.positive - account.rating.negative > 0 ? "+" : ""}
+                        {account.rating.positive - account.rating.negative}
+                      </p>
+                      <p className="text-xs text-[var(--muted)]">
+                        👍 {account.rating.positive} · 👎 {account.rating.negative}
+                      </p>
+                    </td>
                     <td className="p-3">
                       <span className="chip">
                         {account.isBlocked ? "Заблокирован" : "Активен"}
@@ -666,7 +677,7 @@ export default function AdminPage() {
                 ))}
                 {!users.length && (
                   <tr>
-                    <td colSpan={8} className="p-5 text-center text-[var(--muted)]">
+                    <td colSpan={9} className="p-5 text-center text-[var(--muted)]">
                       Пользователи не найдены
                     </td>
                   </tr>

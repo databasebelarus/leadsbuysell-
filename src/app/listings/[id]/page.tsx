@@ -2,11 +2,13 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { AdminListingControls } from "@/components/AdminListingControls";
 import { ContactButtons } from "@/components/ContactButtons";
 import { ListingCard } from "@/components/ListingCard";
 import { ListingDisclaimer } from "@/components/ListingDisclaimer";
 import { ListingViewTracker } from "@/components/ListingViewTracker";
+import { SellerVote } from "@/components/SellerVote";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { getSession } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
@@ -22,6 +24,7 @@ type ListingDetailPageProps = {
 export async function generateMetadata({
   params,
 }: ListingDetailPageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const listingId = Number(id);
   if (!Number.isSafeInteger(listingId) || listingId <= 0) {
@@ -92,6 +95,7 @@ async function ListingDetailContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const { id } = await params;
   const listingId = Number(id);
   if (!Number.isFinite(listingId)) notFound();
@@ -109,6 +113,20 @@ async function ListingDetailContent({
     session?.id === listing.userId ||
     isAdmin;
   if (!canView) notFound();
+
+  const canVote =
+    session !== null &&
+    session.id !== listing.userId &&
+    listing.status === "approved" &&
+    !listing.isPaused;
+  const ownVote = canVote
+    ? await prisma.sellerVote.findUnique({
+        where: {
+          voterId_sellerId: { voterId: session.id, sellerId: listing.userId },
+        },
+        select: { positive: true },
+      })
+    : null;
 
   const serialized = serializeListing(listing);
 
@@ -195,26 +213,39 @@ async function ListingDetailContent({
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
             Контакты
           </h2>
-          {session ? (
-            <ContactButtons
-              telegram={listing.contactTelegram}
-              phone={listing.contactPhone}
-              email={listing.contactEmail}
-              whatsapp={listing.contactWhatsapp}
-            />
-          ) : (
-            <p className="text-sm text-[var(--muted)]">
-              Контакты доступны после входа.{" "}
-              <Link href="/login" className="font-semibold text-[var(--brand)]">
-                Войти
-              </Link>{" "}
-              или{" "}
-              <Link href="/register" className="font-semibold text-[var(--brand)]">
-                зарегистрироваться
-              </Link>
-              .
-            </p>
-          )}
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="min-w-0 flex-[1_1_18rem]">
+              {session ? (
+                <ContactButtons
+                  telegram={listing.contactTelegram}
+                  phone={listing.contactPhone}
+                  email={listing.contactEmail}
+                  whatsapp={listing.contactWhatsapp}
+                />
+              ) : (
+                <p className="text-sm text-[var(--muted)]">
+                  Контакты доступны после входа.{" "}
+                  <Link href="/login" className="font-semibold text-[var(--brand)]">
+                    Войти
+                  </Link>{" "}
+                  или{" "}
+                  <Link href="/register" className="font-semibold text-[var(--brand)]">
+                    зарегистрироваться
+                  </Link>
+                  .
+                </p>
+              )}
+            </div>
+            {canVote && (
+              <div className="ml-auto">
+                <SellerVote
+                  key={listing.id}
+                  listingId={listing.id}
+                  initialVote={ownVote?.positive ?? null}
+                />
+              </div>
+            )}
+          </div>
         </section>
 
         {isAdmin && (

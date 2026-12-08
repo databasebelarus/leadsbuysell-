@@ -56,10 +56,23 @@ export async function GET(request: Request) {
     }),
     prisma.user.count({ where }),
   ]);
+  const votes = await prisma.sellerVote.groupBy({
+    by: ["sellerId", "positive"],
+    where: { sellerId: { in: users.map((user) => user.id) } },
+    _count: { _all: true },
+  });
+  const ratings = new Map<number, { positive: number; negative: number }>();
+  for (const vote of votes) {
+    const rating = ratings.get(vote.sellerId) ?? { positive: 0, negative: 0 };
+    if (vote.positive) rating.positive = vote._count._all;
+    else rating.negative = vote._count._all;
+    ratings.set(vote.sellerId, rating);
+  }
   const onlineAfter = Date.now() - ONLINE_WINDOW_MS;
   const usersWithPresence = users.map(({ lastActiveAt, ...account }) => ({
     ...account,
     isOnline: lastActiveAt !== null && lastActiveAt.getTime() >= onlineAfter,
+    rating: ratings.get(account.id) ?? { positive: 0, negative: 0 },
   }));
 
   return NextResponse.json(

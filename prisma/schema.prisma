@@ -47,9 +47,23 @@ model User {
   lastActiveAt            DateTime?                @map("last_active_at") @db.DateTime(3)
   listings                Listing[]
   emailVerificationTokens EmailVerificationToken[]
+  votesGiven              SellerVote[]             @relation("VotesGiven")
+  votesReceived           SellerVote[]             @relation("VotesReceived")
 
   @@index([emailVerifiedAt, createdAt], map: "users_email_verified_at_created_at_idx")
   @@map("users")
+}
+
+model SellerVote {
+  voterId  Int     @map("voter_id")
+  sellerId Int     @map("seller_id")
+  positive Boolean
+  voter    User    @relation("VotesGiven", fields: [voterId], references: [id], onDelete: Cascade)
+  seller   User    @relation("VotesReceived", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@id([voterId, sellerId])
+  @@index([sellerId], map: "seller_votes_seller_id_idx")
+  @@map("seller_votes")
 }
 
 model EmailVerificationToken {

@@ -50,6 +50,7 @@ export async function generateMetadata({
   params,
   searchParams,
 }: CategoryPageProps): Promise<Metadata> {
+  await connection();
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const category = await findCategory(slug);
   if (!category) {

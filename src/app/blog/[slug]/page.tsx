@@ -27,6 +27,7 @@ async function findPublishedPost(slug: string) {
 export async function generateMetadata({
   params,
 }: ArticlePageProps): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const post = await findPublishedPost(slug);
   if (!post) notFound();
