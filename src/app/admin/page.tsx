@@ -872,6 +872,11 @@ function AdminListingCard({
       </div>
       <h3 className="text-lg font-semibold">{listing.title}</h3>
       <p className="text-sm leading-relaxed text-[var(--muted)]">{listing.description}</p>
+      {listing.status === "rejected" && (
+        <p className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
+          Причина отклонения: {listing.rejectionReason || "не указана"}
+        </p>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {listing.locations.map((loc) => (
           <span key={loc} className="chip">
@@ -893,7 +898,7 @@ function AdminListingCard({
             Одобрить
           </button>
         )}
-        {onReject && (
+        {onReject && listing.status !== "rejected" && (
           <button type="button" className="btn btn-secondary" onClick={onReject}>
             {rejectLabel}
           </button>
