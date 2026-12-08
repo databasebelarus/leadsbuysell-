@@ -7,6 +7,7 @@ import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { BlogAdmin } from "@/components/BlogAdmin";
 import { SiteAnnouncementAdmin } from "@/components/SiteAnnouncementAdmin";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
+import { ThumbIcon } from "@/components/ThumbIcon";
 import { formatCountryCode, formatDate, formatDateTime } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
@@ -569,9 +570,8 @@ export default function AdminPage() {
                   <th className="p-3 font-medium">Последний вход</th>
                   <th className="p-3 font-medium">На сайте</th>
                   <th className="p-3 font-medium">Email</th>
-                  <th className="p-3 font-medium">Объявления</th>
-                  <th className="p-3 font-medium">Рейтинг</th>
-                  <th className="p-3 font-medium">Статус</th>
+                  <th className="p-3 text-center font-medium">Объявления</th>
+                  <th className="p-3 text-center font-medium">Рейтинг</th>
                   <th className="p-3 font-medium">Действие</th>
                 </tr>
               </thead>
@@ -624,20 +624,20 @@ export default function AdminPage() {
                       </span>
                     </td>
                     <td className="p-3">{account.emailVerifiedAt ? "Подтверждён" : "Не подтверждён"}</td>
-                    <td className="p-3">{account._count.listings}</td>
-                    <td className="p-3 whitespace-nowrap">
+                    <td className="p-3 text-center">{account._count.listings}</td>
+                    <td className="p-3 text-center whitespace-nowrap">
                       <p>
                         {account.rating.positive - account.rating.negative > 0 ? "+" : ""}
                         {account.rating.positive - account.rating.negative}
                       </p>
-                      <p className="text-xs text-[var(--muted)]">
-                        👍 {account.rating.positive} · 👎 {account.rating.negative}
-                      </p>
-                    </td>
-                    <td className="p-3">
-                      <span className="chip">
-                        {account.isBlocked ? "Заблокирован" : "Активен"}
-                      </span>
+                      <div className="flex items-center justify-center gap-2 text-xs text-[var(--muted)]">
+                        <span className="inline-flex items-center gap-1" aria-label={`Положительные оценки: ${account.rating.positive}`}>
+                          <ThumbIcon size={16} /> {account.rating.positive}
+                        </span>
+                        <span className="inline-flex items-center gap-1" aria-label={`Отрицательные оценки: ${account.rating.negative}`}>
+                          <ThumbIcon down size={16} /> {account.rating.negative}
+                        </span>
+                      </div>
                     </td>
                     <td className="p-3">
                       <div className="flex flex-nowrap items-center gap-1">
@@ -677,7 +677,7 @@ export default function AdminPage() {
                 ))}
                 {!users.length && (
                   <tr>
-                    <td colSpan={9} className="p-5 text-center text-[var(--muted)]">
+                    <td colSpan={8} className="p-5 text-center text-[var(--muted)]">
                       Пользователи не найдены
                     </td>
                   </tr>

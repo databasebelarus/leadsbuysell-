@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ThumbIcon } from "@/components/ThumbIcon";
 
 export function SellerVote({
   listingId,
@@ -64,26 +65,5 @@ export function SellerVote({
       </div>
       {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
     </section>
-  );
-}
-
-function ThumbIcon({ down = false }: { down?: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <g transform={down ? "rotate(180 12 12)" : undefined}>
-        <path d="M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3Z" />
-        <path d="M7 19h9.2a2 2 0 0 0 1.94-1.51l1.5-6A2 2 0 0 0 17.7 9H14l.55-3.3A2.3 2.3 0 0 0 12.28 3L7 10v9Z" />
-      </g>
-    </svg>
   );
 }
