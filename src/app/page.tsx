@@ -54,7 +54,6 @@ export default async function HomePage() {
       queryListings({
         status: "approved",
         isPaused: false,
-        isPaidPlacement: false,
         limit: 12,
       }),
       getSession(),
@@ -114,33 +113,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {categoriesWithListings.length > 0 && (
-        <section aria-labelledby="categories-heading" className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2
-              id="categories-heading"
-              className="font-[family-name:var(--font-fraunces)] text-2xl"
-            >
-              Категории с объявлениями
-            </h2>
-            <span className="text-sm text-[var(--muted)]">
-              Выберите интересующий раздел
-            </span>
-          </div>
-          <nav aria-label="Категории объявлений" className="flex flex-wrap gap-2">
-            {categoriesWithListings.map((category) => (
-              <Link
-                key={category.id}
-                href={`/categories/${category.slug}`}
-                className="chip home-category-chip transition hover:border-[var(--brand)] hover:text-[var(--brand)]"
-              >
-                {category.name} · {category._count.listings}
-              </Link>
-            ))}
-          </nav>
-        </section>
-      )}
-
       <section
         aria-labelledby="paid-ads-heading"
         className="card-surface paid-placement-section rise-in space-y-4 p-5 sm:p-6"
@@ -188,7 +160,34 @@ export default async function HomePage() {
         isAdmin={isAdmin}
         initialListings={initialListings}
         initialHasMore={initialResult.hasMore}
-      />
+      >
+        {categoriesWithListings.length > 0 && (
+          <section aria-labelledby="categories-heading" className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2
+                id="categories-heading"
+                className="font-[family-name:var(--font-fraunces)] text-2xl"
+              >
+                Категории с объявлениями
+              </h2>
+              <span className="text-sm text-[var(--muted)]">
+                Выберите интересующий раздел
+              </span>
+            </div>
+            <nav aria-label="Категории объявлений" className="flex flex-wrap gap-2">
+              {categoriesWithListings.map((category) => (
+                <Link
+                  key={category.id}
+                  href={`/categories/${category.slug}`}
+                  className="chip home-category-chip transition hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  {category.name} · {category._count.listings}
+                </Link>
+              ))}
+            </nav>
+          </section>
+        )}
+      </ListingFeed>
     </div>
   );
 }

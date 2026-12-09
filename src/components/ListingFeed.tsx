@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { readJsonResponse } from "@/lib/client-json";
 import type { Category, Listing } from "@/lib/types";
 import { CatalogFilters, type CatalogFilterState } from "./CatalogFilters";
@@ -12,7 +12,6 @@ function buildQuery(filters: CatalogFilterState, offset: number) {
   const params = new URLSearchParams();
   params.set("limit", String(PAGE_SIZE));
   params.set("offset", String(offset));
-  params.set("is_paid_placement", "false");
   if (filters.type) params.set("type", filters.type);
   if (filters.categoryId) params.set("category_id", filters.categoryId);
   if (filters.q.trim()) params.set("q", filters.q.trim());
@@ -25,11 +24,13 @@ export function ListingFeed({
   isAdmin = false,
   initialListings,
   initialHasMore,
+  children,
 }: {
   categories: Category[];
   isAdmin?: boolean;
   initialListings: Listing[];
   initialHasMore: boolean;
+  children?: ReactNode;
 }) {
   const [filters, setFilters] = useState<CatalogFilterState>({
     type: "",
@@ -161,6 +162,8 @@ export function ListingFeed({
         value={filters}
         onChange={setFilters}
       />
+
+      {children}
 
       {error && (
         <div role="alert" className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
