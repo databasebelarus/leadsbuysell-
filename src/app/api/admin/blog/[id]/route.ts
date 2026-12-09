@@ -59,6 +59,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       excerpt: postData.excerpt,
       content: postData.content,
       coverImage: postData.coverImage || null,
+      ...(postData.coverImageAlt !== undefined && { coverImageAlt: postData.coverImageAlt || null }),
       nicheCategorySlug: postData.nicheCategorySlug || null,
       metaTitle: postData.metaTitle || null,
       metaDescription: postData.metaDescription || null,

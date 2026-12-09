@@ -122,6 +122,7 @@ export const blogPostSchema = z
       .refine(isSafeCoverImage, "Обложка должна быть HTTPS-ссылкой или локальным путём")
       .optional()
       .nullable(),
+    coverImageAlt: z.string().trim().max(255).optional().nullable(),
     nicheCategorySlug: z.string().trim().max(100).optional().nullable(),
     metaTitle: z.string().trim().max(255).optional().nullable(),
     metaDescription: z.string().trim().max(500).optional().nullable(),

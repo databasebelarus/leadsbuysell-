@@ -38,7 +38,7 @@ export async function generateMetadata({
   const description = post.metaDescription || post.excerpt;
   const canonical = `/blog/${post.slug}`;
   const images = post.coverImage
-    ? [{ url: new URL(post.coverImage, SITE_URL).toString(), alt: post.title }]
+    ? [{ url: new URL(post.coverImage, SITE_URL).toString(), alt: post.coverImageAlt || post.title }]
     : undefined;
 
   return {
@@ -190,7 +190,7 @@ export default async function BlogArticlePage({ params }: ArticlePageProps) {
       {post.coverImage && (
         <Image
           src={post.coverImage}
-          alt={post.title}
+          alt={post.coverImageAlt || post.title}
           width={1200}
           height={630}
           unoptimized

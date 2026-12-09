@@ -69,6 +69,7 @@ export async function POST(request: Request) {
       excerpt: postData.excerpt,
       content: postData.content,
       coverImage: postData.coverImage || null,
+      coverImageAlt: postData.coverImageAlt || null,
       nicheCategorySlug: postData.nicheCategorySlug || null,
       metaTitle: postData.metaTitle || null,
       metaDescription: postData.metaDescription || null,

@@ -132,6 +132,7 @@ model BlogPost {
   excerpt           String         @db.Text
   content           String         @db.LongText
   coverImage        String?        @map("cover_image") @db.VarChar(500)
+  coverImageAlt     String?        @map("cover_image_alt") @db.VarChar(255)
   nicheCategorySlug String?        @map("niche_category_slug") @db.VarChar(100)
   metaTitle         String?        @map("meta_title") @db.VarChar(255)
   metaDescription   String?        @map("meta_description") @db.VarChar(500)

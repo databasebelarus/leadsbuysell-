@@ -67,7 +67,7 @@ async function BlogPreviewContent({
       {post.coverImage && (
         <Image
           src={post.coverImage}
-          alt={post.title}
+          alt={post.coverImageAlt || post.title}
           width={1200}
           height={630}
           unoptimized

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toSlug } from "@/lib/slug";
 import type { Category } from "@/lib/types";
@@ -21,6 +22,7 @@ type BlogPostSummary = {
 type BlogPostEditor = BlogPostSummary & {
   content: string;
   coverImage: string | null;
+  coverImageAlt: string | null;
   nicheCategorySlug: string | null;
   metaTitle: string | null;
   metaDescription: string | null;
@@ -45,6 +47,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
   const [excerpt, setExcerpt] = useState("");
   const [content, setContent] = useState("");
   const [coverImage, setCoverImage] = useState("");
+  const [coverImageAlt, setCoverImageAlt] = useState("");
   const [nicheCategorySlug, setNicheCategorySlug] = useState("");
   const [metaTitle, setMetaTitle] = useState("");
   const [metaDescription, setMetaDescription] = useState("");
@@ -54,9 +57,11 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const editorVersion = useRef(0);
 
   const loadPosts = useCallback(async () => {
     const query = filter === "all" ? "" : `?status=${filter}`;
@@ -113,6 +118,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
   }, [loadPosts]);
 
   function resetForm() {
+    editorVersion.current += 1;
     setIsEditorOpen(false);
     setPostId(null);
     setTitle("");
@@ -121,6 +127,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
     setExcerpt("");
     setContent("");
     setCoverImage("");
+    setCoverImageAlt("");
     setNicheCategorySlug("");
     setMetaTitle("");
     setMetaDescription("");
@@ -136,6 +143,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
   }
 
   async function editPost(id: number) {
+    const version = ++editorVersion.current;
     setError("");
     setNotice("");
     try {
@@ -144,6 +152,8 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Не удалось открыть статью");
+      if (version !== editorVersion.current) return;
+      editorVersion.current += 1;
       const post: BlogPostEditor = data.post;
       setPostId(post.id);
       setTitle(post.title);
@@ -152,6 +162,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
       setExcerpt(post.excerpt);
       setContent(post.content);
       setCoverImage(post.coverImage ?? "");
+      setCoverImageAlt(post.coverImageAlt ?? "");
       setNicheCategorySlug(post.nicheCategorySlug ?? "");
       setMetaTitle(post.metaTitle ?? "");
       setMetaDescription(post.metaDescription ?? "");
@@ -161,9 +172,47 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
       setNotice("");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (loadError) {
+      if (version !== editorVersion.current) return;
       setError(
         loadError instanceof Error ? loadError.message : "Не удалось открыть статью",
       );
+    }
+  }
+
+  async function uploadCover(file: File) {
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Изображение слишком большое (максимум 10 МБ)");
+      return;
+    }
+    const version = editorVersion.current;
+    setUploading(true);
+    setError("");
+    setNotice("");
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("title", (title || file.name.replace(/\.[^.]+$/, "")).slice(0, 255));
+      const response = await fetch("/api/admin/blog/upload", { method: "POST", body });
+      const data: unknown = await response.json();
+      if (!response.ok) {
+        const message = typeof data === "object" && data !== null && "error" in data && typeof data.error === "string"
+          ? data.error
+          : "Не удалось загрузить изображение";
+        throw new Error(message);
+      }
+      if (typeof data !== "object" || data === null || !("url" in data) || typeof data.url !== "string") {
+        throw new Error("Сервер вернул некорректный адрес изображения");
+      }
+      if (version === editorVersion.current) {
+        setCoverImage(data.url);
+        setNotice("Обложка загружена. Сохраните статью, чтобы применить её.");
+      }
+    } catch (uploadError) {
+      if (version === editorVersion.current) {
+        setError(uploadError instanceof Error ? uploadError.message : "Не удалось загрузить изображение");
+      }
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -203,6 +252,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
       excerpt,
       content,
       coverImage: coverImage || null,
+      coverImageAlt: coverImageAlt || null,
       nicheCategorySlug: nicheCategorySlug || null,
       metaTitle: metaTitle || null,
       metaDescription: metaDescription || null,
@@ -219,7 +269,13 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
           body: JSON.stringify(payload),
         },
       );
-      const data = await response.json();
+      const data = await response.json().catch(() => {
+        throw new Error(
+          response.ok
+            ? "Получен некорректный ответ сервера"
+            : "Не удалось сохранить статью. Ошибка сервера.",
+        );
+      });
       if (!response.ok) {
         const fieldError = Object.values(
           data.details?.fieldErrors ?? {},
@@ -369,6 +425,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
             <input
               value={coverImage}
               onChange={(event) => setCoverImage(event.target.value)}
+              disabled={uploading}
               maxLength={500}
               placeholder="/images/blog/example.jpg"
             />
@@ -384,6 +441,47 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
             </select>
           </label>
         </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="field">
+            <span>Загрузить обложку</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void uploadCover(file);
+              }}
+            />
+            <span className="text-xs text-[var(--muted)]">
+              JPEG, PNG или WebP до 10 МБ. Изображение сохраняется в WebP.
+              {uploading && " Загрузка…"}
+            </span>
+          </label>
+          <label className="field">
+            <span>Описание обложки (alt)</span>
+            <input
+              value={coverImageAlt}
+              onChange={(event) => setCoverImageAlt(event.target.value)}
+              maxLength={255}
+              placeholder="Кратко опишите изображение"
+            />
+            <span className="text-xs text-[var(--muted)]">
+              Если не заполнено, используется заголовок статьи.
+            </span>
+          </label>
+        </div>
+        {coverImage && (coverImage.startsWith("/") && !coverImage.startsWith("//") || coverImage.startsWith("https://")) && (
+          <Image
+            src={coverImage}
+            alt={coverImageAlt || title || "Обложка статьи"}
+            width={400}
+            height={210}
+            unoptimized
+            className="max-h-52 w-auto max-w-full rounded-xl object-contain"
+          />
+        )}
 
         <details className="space-y-4 rounded-xl border border-[var(--line)] p-4" open>
           <summary className="cursor-pointer font-semibold">SEO и FAQ</summary>
@@ -477,7 +575,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
         </details>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" className="btn btn-primary" disabled={saving}>
+          <button type="submit" className="btn btn-primary" disabled={saving || uploading}>
             {saving
               ? "Сохраняем…"
               : status === "published"
@@ -488,7 +586,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={saving}
+              disabled={saving || uploading}
               onClick={() => void publishPost()}
             >
               Опубликовать статью
