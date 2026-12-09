@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SITE_TIME_ZONE } from "@/lib/format";
 import { LISTING_BUMP_COOLDOWN_MS } from "@/lib/listing-bump-constants";
 
 export function ListingBumpControl({
@@ -72,6 +73,7 @@ export function ListingBumpControl({
       : now === null
         ? "через 24 ч"
         : new Intl.DateTimeFormat("ru-RU", {
+            timeZone: SITE_TIME_ZONE,
             day: "2-digit",
             month: "short",
             hour: "2-digit",
@@ -87,14 +89,14 @@ export function ListingBumpControl({
         disabled={busy || coolingDown}
         title={
           coolingDown
-            ? `Следующее поднятие: ${nextBumpLabel}`
+            ? `Следующее поднятие: ${nextBumpLabel}${now === null ? "" : " (по Минску)"}`
             : "Поднять объявление в каталоге"
         }
       >
         {busy
           ? "Поднимаем…"
           : coolingDown
-            ? `UP доступен ${nextBumpLabel}`
+            ? `UP доступен ${nextBumpLabel}${now === null ? "" : " (по Минску)"}`
             : "UP"}
       </button>
       {error && (

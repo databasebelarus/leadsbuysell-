@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SITE_TIME_ZONE } from "@/lib/format";
 import { toSlug } from "@/lib/slug";
 import type { Category } from "@/lib/types";
 
@@ -646,7 +647,7 @@ export function BlogAdmin({ categories }: { categories: Category[] }) {
                     {" · Уникальных просмотров: "}
                     {post.viewCount}
                     {post.publishedAt
-                      ? ` · ${new Intl.DateTimeFormat("ru-RU").format(new Date(post.publishedAt))}`
+                      ? ` · ${new Intl.DateTimeFormat("ru-RU", { timeZone: SITE_TIME_ZONE }).format(new Date(post.publishedAt))}`
                       : ""}
                   </p>
                 </div>

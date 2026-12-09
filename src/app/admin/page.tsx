@@ -718,7 +718,7 @@ export default function AdminPage() {
                     <td className="p-3">
                       <p className="whitespace-nowrap">
                         {account.lastLoginAt
-                          ? formatDateTime(account.lastLoginAt)
+                          ? `${formatDateTime(account.lastLoginAt)} (по Минску)`
                           : "Ещё не входил"}
                       </p>
                       <p className="text-xs text-[var(--muted)]">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SITE_TIME_ZONE } from "@/lib/format";
 
 type Profile = {
   id: number;
@@ -148,9 +149,10 @@ export default function ProfilePage() {
             <dd className="font-semibold">{profile.email}</dd>
           </div>
           <div>
-            <dt className="text-sm text-[var(--muted)]">Дата регистрации</dt>
+            <dt className="text-sm text-[var(--muted)]">Дата регистрации (по Минску)</dt>
             <dd className="font-semibold">
               {new Date(profile.createdAt).toLocaleString("ru-RU", {
+                timeZone: SITE_TIME_ZONE,
                 dateStyle: "long",
                 timeStyle: "short",
               })}

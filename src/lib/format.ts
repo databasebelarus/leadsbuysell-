@@ -1,8 +1,11 @@
 import { parseLocations } from "./locations";
 
+export const SITE_TIME_ZONE = "Europe/Minsk";
+
 export function formatDate(value: string | Date) {
   const date = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat("ru-RU", {
+    timeZone: SITE_TIME_ZONE,
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -12,6 +15,7 @@ export function formatDate(value: string | Date) {
 export function formatDateTime(value: string | Date) {
   const date = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat("ru-RU", {
+    timeZone: SITE_TIME_ZONE,
     dateStyle: "short",
     timeStyle: "short",
   }).format(date);
