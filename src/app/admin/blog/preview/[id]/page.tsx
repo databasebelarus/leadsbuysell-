@@ -50,7 +50,7 @@ async function BlogPreviewContent({
   const faqs = parseBlogFaq(post.faq);
 
   return (
-    <article className="container max-w-4xl space-y-6">
+    <article className="container space-y-6">
       <Link href="/admin" className="btn btn-secondary">
         Вернуться в админку
       </Link>

@@ -158,7 +158,7 @@ export default async function BlogArticlePage({ params }: ArticlePageProps) {
     : null;
 
   return (
-    <article className="container max-w-4xl space-y-6">
+    <article className="container space-y-6">
       <BlogViewTracker slug={post.slug} />
       <script
         type="application/ld+json"
