@@ -7,6 +7,8 @@ import { fetchSessionUser } from "@/lib/client-session";
 import { readJsonResponse } from "@/lib/client-json";
 import type { SessionUser } from "@/lib/types";
 
+const TELEGRAM_CHANNEL_URL = "https://t.me/leadsbuysell_ru";
+
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
@@ -183,7 +185,7 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -217,12 +219,21 @@ export function Header() {
                 ))}
             </Link>
           ))}
+          <a
+            href={TELEGRAM_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Telegram-канал LeadsBuySell"
+            className="rounded-xl px-3 py-2 text-sm font-semibold text-[var(--muted)] hover:bg-[var(--hover-bg)]"
+          >
+            Telegram
+          </a>
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           {user ? (
             <>
-              <span className="max-w-[160px] truncate text-sm text-[var(--muted)]">
+              <span className="max-w-[80px] truncate text-sm text-[var(--muted)] xl:max-w-[160px]">
                 {user.name}
               </span>
               <button type="button" className="btn btn-secondary" onClick={logout}>
@@ -266,7 +277,7 @@ export function Header() {
         </button>
         <button
           type="button"
-          className="btn btn-secondary flex h-11 w-11 items-center justify-center p-0 md:!hidden"
+          className="btn btn-secondary flex h-11 w-11 items-center justify-center p-0 lg:!hidden"
           aria-label={menuOpen ? "Закрыть навигацию" : "Открыть навигацию"}
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"
@@ -293,7 +304,7 @@ export function Header() {
       {menuOpen && (
         <div
           id="mobile-navigation"
-          className="border-t border-[var(--line)] bg-[var(--bg-elevated)] md:hidden"
+          className="border-t border-[var(--line)] bg-[var(--bg-elevated)] lg:hidden"
         >
           <nav
             aria-label="Основная навигация"
@@ -333,6 +344,16 @@ export function Header() {
                   ))}
               </Link>
             ))}
+            <a
+              href={TELEGRAM_CHANNEL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Telegram-канал LeadsBuySell"
+              className="rounded-xl px-3 py-3 text-sm font-semibold text-[var(--muted)] hover:bg-[var(--hover-bg)]"
+              onClick={() => setMenuPath(null)}
+            >
+              Telegram
+            </a>
             {user ? (
               <button
                 type="button"
