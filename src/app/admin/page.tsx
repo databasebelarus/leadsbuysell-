@@ -923,7 +923,7 @@ function AdminListingCard({
               ? "Сохраняем…"
               : isPaidPlacement
                 ? "Снять из рекламного блока"
-                : "Разместить в рекламном блоке"}
+                : "В рекламный блок"}
           </button>
         )}
         {listing.status === "approved" &&

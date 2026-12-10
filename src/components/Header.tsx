@@ -162,12 +162,12 @@ export function Header() {
   }
 
   const links = [
+    { href: "/", label: "Главная" },
     { href: "/catalog", label: "Каталог" },
     { href: "/blog", label: "Блог" },
     ...(user
       ? [
           { href: "/dashboard", label: "Кабинет объявлений" },
-          { href: "/profile", label: "Профиль" },
         ]
       : []),
     ...(user?.role === "admin" ? [{ href: "/admin", label: "Админка" }] : []),
@@ -233,9 +233,19 @@ export function Header() {
         <div className="hidden items-center gap-2 lg:flex">
           {user ? (
             <>
-              <span className="max-w-[80px] truncate text-sm text-[var(--muted)] xl:max-w-[160px]">
+              <Link
+                href="/profile"
+                aria-label={`Профиль: ${user.name}`}
+                aria-current={pathname === "/profile" ? "page" : undefined}
+                title="Открыть профиль"
+                className={`max-w-[80px] truncate rounded-xl px-2 py-2 text-sm xl:max-w-[160px] ${
+                  pathname === "/profile"
+                    ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+                    : "text-[var(--muted)] hover:bg-[var(--hover-bg)] hover:text-[var(--brand)]"
+                }`}
+              >
                 {user.name}
-              </span>
+              </Link>
               <button type="button" className="btn btn-secondary" onClick={logout}>
                 Выйти
               </button>
@@ -355,13 +365,28 @@ export function Header() {
               Telegram
             </a>
             {user ? (
-              <button
-                type="button"
-                className="btn btn-secondary mt-2"
-                onClick={logout}
-              >
-                Выйти ({user.name})
-              </button>
+              <>
+                <Link
+                  href="/profile"
+                  aria-label={`Профиль: ${user.name}`}
+                  aria-current={pathname === "/profile" ? "page" : undefined}
+                  className={`rounded-xl px-3 py-3 text-sm font-semibold ${
+                    pathname === "/profile"
+                      ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+                      : "text-[var(--muted)] hover:bg-[var(--hover-bg)]"
+                  }`}
+                  onClick={() => setMenuPath(null)}
+                >
+                  {user.name}
+                </Link>
+                <button
+                  type="button"
+                  className="btn btn-secondary mt-2"
+                  onClick={logout}
+                >
+                  Выйти
+                </button>
+              </>
             ) : (
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <Link

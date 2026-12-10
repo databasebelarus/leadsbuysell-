@@ -55,7 +55,7 @@ export function AdminListingPaidPlacementControl({
           ? "Сохраняем…"
           : isPaidPlacement
             ? "Снять из рекламного блока"
-            : "Разместить в рекламном блоке"}
+            : "В рекламный блок"}
       </button>
       {error && (
         <p role="alert" className="text-xs text-[var(--danger)]">

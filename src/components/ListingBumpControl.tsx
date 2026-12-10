@@ -96,7 +96,7 @@ export function ListingBumpControl({
         {busy
           ? "Поднимаем…"
           : coolingDown
-            ? `UP доступен ${nextBumpLabel}${now === null ? "" : " (по Минску)"}`
+            ? `UP доступен ${nextBumpLabel}`
             : "UP"}
       </button>
       {error && (

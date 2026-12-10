@@ -66,7 +66,7 @@ export function TelegramListingControl({ listingId }: { listingId: number }) {
   return (
     <div className="space-y-1">
       <button type="button" className="btn btn-telegram" onClick={() => void queueListing()} disabled={busy}>
-        {busy ? "Добавляем…" : "Отправить в Telegram"}
+        {busy ? "Добавляем…" : "В Telegram"}
       </button>
       {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
       {notice && <p role="status" className="text-xs text-[var(--muted)]">{notice}</p>}
