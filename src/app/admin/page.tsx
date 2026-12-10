@@ -7,6 +7,7 @@ import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { BlogAdmin } from "@/components/BlogAdmin";
 import { SiteAnnouncementAdmin } from "@/components/SiteAnnouncementAdmin";
 import { TelegramPublishingAdmin } from "@/components/TelegramPublishingAdmin";
+import { TelegramListingControl } from "@/components/TelegramListingControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { ThumbIcon } from "@/components/ThumbIcon";
 import { fetchSessionUser } from "@/lib/client-session";
@@ -583,6 +584,7 @@ export default function AdminPage() {
                 }
                 onDelete={() => void deleteListing(listing.id)}
                 onBumped={() => void reload()}
+                showTelegramAction
               />
             ))}
             {!filteredAllListings.length &&
@@ -844,6 +846,7 @@ function AdminListingCard({
   isUpdatingPlacement,
   onTogglePaidPlacement,
   onBumped,
+  showTelegramAction,
   rejectLabel = "Отклонить",
 }: {
   listing: Listing;
@@ -855,6 +858,7 @@ function AdminListingCard({
   isUpdatingPlacement?: boolean;
   onTogglePaidPlacement?: () => void;
   onBumped?: () => void;
+  showTelegramAction?: boolean;
   rejectLabel?: string;
 }) {
   return (
@@ -932,6 +936,9 @@ function AdminListingCard({
               onBumped={onBumped}
             />
           )}
+        {showTelegramAction && listing.status === "approved" && !listing.isPaused && (
+          <TelegramListingControl listingId={listing.id} />
+        )}
         <button type="button" className="btn btn-danger" onClick={onDelete}>
           Удалить
         </button>

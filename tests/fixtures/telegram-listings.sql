@@ -14,4 +14,5 @@ VALUES
   (999002, 999001, 999001, 'sell', 'Paused', 'Private description', '[]', 'approved', true, NOW(3)),
   (999003, 999001, 999001, 'buy', 'Pending retry', 'Private description', '[]', 'pending', false, NOW(3)),
   (999004, 999001, 999001, 'sell', 'Pending failure', 'Private description', '[]', 'pending', false, NOW(3)),
-  (999005, 999001, 999001, 'buy', 'Pending concurrency', 'Private description', '[]', 'pending', false, NOW(3));
+  (999005, 999001, 999001, 'buy', 'Pending concurrency', 'Private description', '[]', 'pending', false, NOW(3)),
+  (999006, 999001, 999001, 'buy', 'Manual sending', 'Private description', '[]', 'pending', false, NOW(3));

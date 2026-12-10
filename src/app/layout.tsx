@@ -92,7 +92,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 href={LEGAL_CONTACT_TELEGRAM}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[var(--brand-name)] hover:opacity-75"
+                className="telegram-link hover:opacity-75"
               >
                 Telegram
               </a>

@@ -224,7 +224,7 @@ export function Header() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Telegram-канал LeadsBuySell"
-            className="rounded-xl px-3 py-2 text-sm font-semibold text-[var(--muted)] hover:bg-[var(--hover-bg)]"
+            className="telegram-link rounded-xl px-3 py-2 text-sm font-semibold hover:bg-[var(--hover-bg)]"
           >
             Telegram
           </a>
@@ -349,7 +349,7 @@ export function Header() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Telegram-канал LeadsBuySell"
-              className="rounded-xl px-3 py-3 text-sm font-semibold text-[var(--muted)] hover:bg-[var(--hover-bg)]"
+              className="telegram-link rounded-xl px-3 py-3 text-sm font-semibold hover:bg-[var(--hover-bg)]"
               onClick={() => setMenuPath(null)}
             >
               Telegram

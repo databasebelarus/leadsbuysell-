@@ -29,7 +29,7 @@ test("Telegram queue publishes eligible listings once and handles delivery error
   };
 
   try {
-    assert.equal(await prisma.listing.count(), 5);
+    assert.equal(await prisma.listing.count(), 6);
     assert.equal(await prisma.telegramListingPost.count(), 0);
 
     await prisma.telegramPublishingSettings.update({ where: { id: 1 }, data: { enabled: false } });
@@ -115,10 +115,78 @@ test("Telegram settings API requires an administrator and persists the switch", 
     headers: { cookie: adminCookie, "Content-Type": "application/json" },
     body: JSON.stringify({ enabled }),
   });
-  assert.deepEqual(await (await get()).json(), { enabled: true, configured: false });
+  const configured = Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHANNEL_ID);
+  assert.deepEqual(await (await get()).json(), { enabled: true, configured });
   assert.equal((await put("false")).status, 400);
   assert.equal((await put(false)).status, 200);
-  assert.deepEqual(await (await get()).json(), { enabled: false, configured: false });
+  assert.deepEqual(await (await get()).json(), { enabled: false, configured });
   assert.equal((await put(true)).status, 200);
-  assert.deepEqual(await (await get()).json(), { enabled: true, configured: false });
+  assert.deepEqual(await (await get()).json(), { enabled: true, configured });
+});
+
+test("manual Telegram queueing requires admin and explicit repeat confirmation", {
+  skip: !databaseUrl || !baseUrl || !process.env.TELEGRAM_TEST_CONFIGURED,
+}, async () => {
+  assert.ok(baseUrl);
+  assert.ok(process.env.JWT_SECRET);
+  assert.equal(new URL(baseUrl).hostname, "127.0.0.1");
+  const { prisma } = await import("../src/lib/prisma");
+  const { SignJWT } = await import("jose");
+  const secret = new TextEncoder().encode(process.env.JWT_SECRET);
+  const token = (id: number, role: string) => new SignJWT({
+    sub: String(id), email: "test@example.invalid", name: "Test", role,
+  }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("5m").sign(secret);
+  const adminCookie = `lbs_token=${await token(999001, "admin")}`;
+  const userCookie = `lbs_token=${await token(999002, "user")}`;
+  const post = (id: string, body: unknown = {}, cookie?: string) => fetch(
+    new URL(`/api/admin/listings/${id}/telegram`, baseUrl),
+    {
+      method: "POST",
+      headers: { ...(cookie ? { cookie } : {}), "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+  try {
+    assert.equal((await post("999001")).status, 401);
+    assert.equal((await post("999001", {}, userCookie)).status, 403);
+    assert.equal((await post("invalid", {}, adminCookie)).status, 400);
+    assert.equal((await post("999001", { confirmation: true }, adminCookie)).status, 400);
+
+    await prisma.telegramPublishingSettings.update({ where: { id: 1 }, data: { enabled: false } });
+    assert.equal((await post("999001", {}, adminCookie)).status, 409);
+    await prisma.telegramPublishingSettings.update({ where: { id: 1 }, data: { enabled: true } });
+    await prisma.listing.update({ where: { id: 999002 }, data: { isPaused: true } });
+    assert.equal((await post("999002", {}, adminCookie)).status, 409);
+    assert.equal((await post("999006", {}, adminCookie)).status, 409);
+    assert.equal((await post("999999", {}, adminCookie)).status, 404);
+
+    await prisma.listing.update({ where: { id: 999006 }, data: { status: "approved" } });
+    const simultaneous = await Promise.all([
+      post("999006", {}, adminCookie),
+      post("999006", {}, adminCookie),
+    ]);
+    assert.deepEqual(simultaneous.map((response) => response.status).sort(), [202, 409]);
+    assert.equal((await prisma.telegramListingPost.findUniqueOrThrow({ where: { listingId: 999006 } })).status, "pending");
+
+    const alreadySent = await post("999001", {}, adminCookie);
+    assert.equal(alreadySent.status, 409);
+    const challenge = await alreadySent.json();
+    assert.equal(challenge.code, "confirmation_required");
+    assert.equal(challenge.confirmation.status, "sent");
+    assert.equal((await prisma.telegramListingPost.findUniqueOrThrow({ where: { listingId: 999001 } })).status, "sent");
+    assert.equal((await post("999001", { confirmation: challenge.confirmation }, adminCookie)).status, 202);
+    assert.equal((await post("999001", { confirmation: challenge.confirmation }, adminCookie)).status, 409);
+
+    const uncertain = await post("999003", {}, adminCookie);
+    assert.equal(uncertain.status, 409);
+    const uncertainChallenge = await uncertain.json();
+    assert.equal(uncertainChallenge.confirmation.status, "uncertain");
+    assert.equal((await post("999003", { confirmation: uncertainChallenge.confirmation }, adminCookie)).status, 202);
+    assert.equal((await post("999004", {}, adminCookie)).status, 202);
+    await prisma.telegramListingPost.update({ where: { listingId: 999005 }, data: { status: "sending" } });
+    assert.equal((await post("999005", {}, adminCookie)).status, 409);
+    assert.equal((await prisma.telegramListingPost.findUniqueOrThrow({ where: { listingId: 999005 } })).status, "sending");
+  } finally {
+    await prisma.$disconnect();
+  }
 });
