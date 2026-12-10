@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { BlogAdmin } from "@/components/BlogAdmin";
 import { SiteAnnouncementAdmin } from "@/components/SiteAnnouncementAdmin";
+import { TelegramPublishingAdmin } from "@/components/TelegramPublishingAdmin";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { ThumbIcon } from "@/components/ThumbIcon";
 import { fetchSessionUser } from "@/lib/client-session";
@@ -18,7 +19,8 @@ type Tab =
   | "categories"
   | "users"
   | "blog"
-  | "announcement";
+  | "announcement"
+  | "telegram";
 type AllListingsFilter = "all" | Listing["status"];
 type AdminUser = {
   id: number;
@@ -448,6 +450,7 @@ export default function AdminPage() {
             ["users", "Пользователи"],
             ["blog", "Блог"],
             ["announcement", "Уведомление"],
+            ["telegram", "Telegram"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -826,6 +829,7 @@ export default function AdminPage() {
 
       {tab === "blog" && <BlogAdmin categories={categories} />}
       {tab === "announcement" && <SiteAnnouncementAdmin />}
+      {tab === "telegram" && <TelegramPublishingAdmin />}
     </div>
   );
 }

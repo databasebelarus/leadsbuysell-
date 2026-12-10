@@ -3,6 +3,7 @@ const CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 const globalForCleanup = globalThis as typeof globalThis & {
   unverifiedAccountCleanupTimer?: ReturnType<typeof setInterval>;
   expiredListingCleanupTimer?: ReturnType<typeof setInterval>;
+  telegramListingTimer?: ReturnType<typeof setInterval>;
 };
 
 export async function register() {
@@ -48,5 +49,32 @@ export async function register() {
     const timer = setInterval(runCleanup, CLEANUP_INTERVAL_MS);
     timer.unref();
     globalForCleanup.expiredListingCleanupTimer = timer;
+  }
+
+  if (!globalForCleanup.telegramListingTimer && process.env.NEXT_PHASE !== "phase-production-build") {
+    const { processTelegramListings, telegramChannelConfig } = await import(
+      "@/lib/telegram-listings"
+    );
+    const config = telegramChannelConfig();
+    if (config) {
+      const { prisma } = await import("@/lib/prisma");
+      void prisma.telegramListingPost.count({
+        where: { status: { in: ["failed", "uncertain", "sending"] } },
+      }).then((count) => {
+        if (count) console.error(`Telegram queue has ${count} unresolved delivery record(s); check channel and database`);
+      }).catch(() => console.error("Could not check unresolved Telegram deliveries"));
+      let running = false;
+      const run = () => {
+        if (running) return;
+        running = true;
+        void processTelegramListings(config)
+          .catch((error: unknown) => console.error("Telegram listing queue failed", error))
+          .finally(() => { running = false; });
+      };
+      run();
+      const timer = setInterval(run, 5000);
+      timer.unref();
+      globalForCleanup.telegramListingTimer = timer;
+    }
   }
 }

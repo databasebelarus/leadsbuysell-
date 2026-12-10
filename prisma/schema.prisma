@@ -29,6 +29,14 @@ enum BlogPostStatus {
   published
 }
 
+enum TelegramPostStatus {
+  pending
+  sending
+  sent
+  failed
+  uncertain
+}
+
 model User {
   id                      Int                      @id @default(autoincrement())
   email                   String                   @unique @db.VarChar(255)
@@ -113,6 +121,7 @@ model Listing {
   updatedAt       DateTime         @updatedAt @map("updated_at")
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   category        Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  telegramPost    TelegramListingPost?
 
   @@index([status, createdAt, id])
   @@index([status, isPaidPlacement, createdAt])
@@ -123,6 +132,26 @@ model Listing {
   @@index([categoryId])
   @@index([userId])
   @@map("listings")
+}
+
+model TelegramListingPost {
+  listingId     Int                @id @map("listing_id")
+  status        TelegramPostStatus @default(pending)
+  nextAttemptAt DateTime           @default(now()) @map("next_attempt_at") @db.DateTime(3)
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  messageId     Int?               @map("message_id")
+  errorCode     Int?               @map("error_code")
+  listing       Listing            @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt], map: "telegram_listing_posts_status_next_attempt_at_idx")
+  @@map("telegram_listing_posts")
+}
+
+model TelegramPublishingSettings {
+  id      Int     @id
+  enabled Boolean @default(true)
+
+  @@map("telegram_publishing_settings")
 }
 
 model BlogPost {
