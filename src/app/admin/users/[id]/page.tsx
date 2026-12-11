@@ -65,7 +65,7 @@ async function AdminUserDetails({
           contactTelegram: true,
           contactPhone: true,
           contactEmail: true,
-          contactWhatsapp: true,
+          contactMax: true,
           category: { select: { name: true } },
         },
       },
@@ -112,7 +112,7 @@ async function AdminUserDetails({
               )}
             </div>
             <h3 className="text-lg font-semibold">{listing.title}</h3>
-            <p className="text-sm leading-relaxed text-[var(--muted)]">
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--muted)]">
               {listing.description}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -128,8 +128,8 @@ async function AdminUserDetails({
             <p className="text-xs text-[var(--muted)]">
               TG: {listing.contactTelegram || "—"} · Tel:{" "}
               {listing.contactPhone || "—"} · E-mail:{" "}
-              {listing.contactEmail || "—"} · WA:{" "}
-              {listing.contactWhatsapp || "—"}
+              {listing.contactEmail || "—"} · MAX:{" "}
+              {listing.contactMax || "—"}
             </p>
             <div className="flex flex-wrap items-start gap-2 border-t border-[var(--line)] pt-3">
               <AdminListingControls

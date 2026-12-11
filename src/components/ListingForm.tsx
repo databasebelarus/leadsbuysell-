@@ -21,7 +21,7 @@ type FormErrors = Partial<
     | "contactTelegram"
     | "contactPhone"
     | "contactEmail"
-    | "contactWhatsapp",
+    | "contactMax",
     string
   >
 >;
@@ -39,8 +39,8 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
   );
   const [contactPhone, setContactPhone] = useState(initial?.contactPhone ?? "");
   const [contactEmail, setContactEmail] = useState(initial?.contactEmail ?? "");
-  const [contactWhatsapp, setContactWhatsapp] = useState(
-    initial?.contactWhatsapp ?? "",
+  const [contactMax, setContactMax] = useState(
+    initial?.contactMax ?? "",
   );
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
@@ -85,7 +85,7 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
         contactTelegram,
         contactPhone,
         contactEmail,
-        contactWhatsapp,
+        contactMax,
       ].some((value) => value.trim())
     ) {
       errors.contact = "Укажите хотя бы один способ связи.";
@@ -104,8 +104,8 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
     ) {
       errors.contactEmail = "Введите корректный e-mail.";
     }
-    if (contactWhatsapp.trim().length > 50) {
-      errors.contactWhatsapp = "WhatsApp не должен превышать 50 символов.";
+    if (contactMax.trim().length > 50) {
+      errors.contactMax = "MAX не должен превышать 50 символов.";
     }
 
     setFieldErrors(errors);
@@ -121,7 +121,7 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
       contactTelegram: contactTelegram || null,
       contactPhone: contactPhone || null,
       contactEmail: contactEmail || null,
-      contactWhatsapp: contactWhatsapp || null,
+      contactMax: contactMax || null,
     };
 
     const res = await fetch(
@@ -152,7 +152,7 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
       setContactTelegram("");
       setContactPhone("");
       setContactEmail("");
-      setContactWhatsapp("");
+      setContactMax("");
       setFieldErrors({});
       setLocationPickerKey((key) => key + 1);
     }
@@ -316,16 +316,16 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
           )}
         </div>
         <div className="field">
-          <label htmlFor="wa">WhatsApp</label>
+          <label htmlFor="max">MAX</label>
           <input
-            id="wa"
-            value={contactWhatsapp}
-            onChange={(e) => setContactWhatsapp(e.target.value)}
+            id="max"
+            value={contactMax}
+            onChange={(e) => setContactMax(e.target.value)}
             maxLength={50}
           />
-          {fieldErrors.contactWhatsapp && (
+          {fieldErrors.contactMax && (
             <p className="text-sm text-[var(--danger)]">
-              {fieldErrors.contactWhatsapp}
+              {fieldErrors.contactMax}
             </p>
           )}
         </div>

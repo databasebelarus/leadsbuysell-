@@ -27,7 +27,7 @@ type ListingWithContacts = {
   contactTelegram: string | null;
   contactPhone: string | null;
   contactEmail: string | null;
-  contactWhatsapp: string | null;
+  contactMax: string | null;
   sortAt: Date;
   lastRefreshedAt: Date;
   contentUpdatedAt: Date | null;
@@ -48,7 +48,7 @@ export function serializeListing<T extends ListingWithContacts>(
     contactTelegram,
     contactPhone,
     contactEmail,
-    contactWhatsapp,
+    contactMax,
     sortAt,
     lastRefreshedAt,
     contentUpdatedAt,
@@ -64,7 +64,7 @@ export function serializeListing<T extends ListingWithContacts>(
     contactTelegram: includeContacts ? contactTelegram : null,
     contactPhone: includeContacts ? contactPhone : null,
     contactEmail: includeContacts ? contactEmail : null,
-    contactWhatsapp: includeContacts ? contactWhatsapp : null,
+    contactMax: includeContacts ? contactMax : null,
   };
 }
 

@@ -139,7 +139,7 @@ export async function PUT(
       contactTelegram: data.contactTelegram || null,
       contactPhone: data.contactPhone || null,
       contactEmail: data.contactEmail || null,
-      contactWhatsapp: data.contactWhatsapp || null,
+      contactMax: data.contactMax || null,
       status: "pending",
       isPaused: false,
       rejectionReason: null,

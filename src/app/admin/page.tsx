@@ -880,7 +880,7 @@ function AdminListingCard({
         )}
       </div>
       <h3 className="text-lg font-semibold">{listing.title}</h3>
-      <p className="text-sm leading-relaxed text-[var(--muted)]">{listing.description}</p>
+      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--muted)]">{listing.description}</p>
       {listing.status === "rejected" && (
         <p className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
           Причина отклонения: {listing.rejectionReason || "не указана"}
@@ -899,7 +899,7 @@ function AdminListingCard({
       </p>
       <p className="text-xs text-[var(--muted)]">
         TG: {listing.contactTelegram || "—"} · Tel: {listing.contactPhone || "—"} ·
-        E-mail: {listing.contactEmail || "—"} · WA: {listing.contactWhatsapp || "—"}
+        E-mail: {listing.contactEmail || "—"} · MAX: {listing.contactMax || "—"}
       </p>
       <div className="flex flex-wrap gap-2">
         {onApprove && (

@@ -163,12 +163,7 @@ export default async function ListingDetailPage({
             )}
           </div>
           <p className="ml-auto max-w-full break-words text-right text-sm text-[var(--muted)]">
-            {listing.status === "approved" && !listing.isPaused ? (
-              <Link href={`/users/${listing.user.id}`} className="listing-author-link font-semibold">
-                {listing.user.name}
-              </Link>
-            ) : listing.user.name}{" "}
-            · {formatDate(listing.createdAt)}
+            {formatDate(listing.createdAt)}
             {isAdmin && <> · Просмотров: {listing.viewCount}</>}
           </p>
         </div>
@@ -181,7 +176,7 @@ export default async function ListingDetailPage({
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
             Текст объявления
           </h2>
-          <p className="whitespace-pre-wrap leading-relaxed">{listing.description}</p>
+          <p className="whitespace-pre-wrap break-words leading-relaxed">{listing.description}</p>
         </section>
 
         <section>
@@ -208,7 +203,7 @@ export default async function ListingDetailPage({
                   telegram={listing.contactTelegram}
                   phone={listing.contactPhone}
                   email={listing.contactEmail}
-                  whatsapp={listing.contactWhatsapp}
+                  max={listing.contactMax}
                 />
               ) : (
                 <p className="text-sm text-[var(--muted)]">
@@ -224,15 +219,23 @@ export default async function ListingDetailPage({
                 </p>
               )}
             </div>
-            {canVote && (
-              <div className="ml-auto">
+            <div className="ml-auto max-w-full space-y-2 text-right">
+              {canVote && (
                 <SellerVote
                   key={listing.id}
                   listingId={listing.id}
                   initialVote={ownVote?.positive ?? null}
                 />
-              </div>
-            )}
+              )}
+              <p className="break-words text-sm text-[var(--muted)]">
+                Автор:{" "}
+                {listing.status === "approved" && !listing.isPaused ? (
+                  <Link href={`/users/${listing.user.id}`} className="listing-author-link font-semibold">
+                    {listing.user.name}
+                  </Link>
+                ) : listing.user.name}
+              </p>
+            </div>
           </div>
         </section>
 

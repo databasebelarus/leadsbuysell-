@@ -16,7 +16,7 @@ export type Listing = {
   contactTelegram: string | null;
   contactPhone: string | null;
   contactEmail: string | null;
-  contactWhatsapp: string | null;
+  contactMax: string | null;
   status: "pending" | "approved" | "rejected";
   isPaused: boolean;
   isPaidPlacement: boolean;

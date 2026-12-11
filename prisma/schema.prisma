@@ -107,7 +107,7 @@ model Listing {
   contactTelegram String?          @map("contact_telegram") @db.VarChar(100)
   contactPhone    String?          @map("contact_phone") @db.VarChar(50)
   contactEmail    String?          @map("contact_email") @db.VarChar(255)
-  contactWhatsapp String?          @map("contact_whatsapp") @db.VarChar(50)
+  contactMax      String?          @map("contact_max") @db.VarChar(50)
   status          ModerationStatus @default(pending)
   isPaused        Boolean          @default(false) @map("is_paused")
   isPaidPlacement Boolean          @default(false) @map("is_paid_placement")

@@ -111,7 +111,7 @@ async function main() {
     contacts: {
       telegram?: string;
       phone?: string;
-      whatsapp?: string;
+      max?: string;
     };
     status: ModerationStatus;
     rejectionReason?: string;
@@ -135,7 +135,7 @@ async function main() {
       description:
         "Агентство ищет стабильный поток лидов на покупку квартир в Москве и МО. Готовы брать от 100 лидов/нед. Бюджет до 1100 руб./лид. Нужны ФИО, телефон, бюджет и район.",
       locations: ["Россия — Москва и МО"],
-      contacts: { telegram: "@buy_realty", whatsapp: "+79035551212" },
+      contacts: { telegram: "@buy_realty" },
       status: "approved",
     },
     {
@@ -157,7 +157,7 @@ async function main() {
       description:
         "Лиды на автокредит и подбор б/у авто по РФ. CPL от 700 руб. Конверсия в заявку подтверждена. Передача: Telegram/API. Гео: Россия + отдельные города.",
       locations: ["Россия", "Россия — Москва и МО", "Россия — Краснодарский край"],
-      contacts: { telegram: "@autoleads_ru", whatsapp: "+79031110001" },
+      contacts: { telegram: "@autoleads_ru" },
       status: "approved",
     },
     {
@@ -201,7 +201,7 @@ async function main() {
       description:
         "Заявки на ремонт квартир и офисов. CPL 1200–1800 руб. в зависимости от площади. Гео: Москва, СПб, Алматы.",
       locations: ["Россия — Москва и МО", "Россия — Санкт-Петербург", "Казахстан — Алматы"],
-      contacts: { telegram: "@repair_leads", whatsapp: "+77011234567" },
+      contacts: { telegram: "@repair_leads" },
       status: "approved",
     },
     {
@@ -223,7 +223,7 @@ async function main() {
       description:
         "Производитель окон ищет заявки на остекление. Гео: Беларусь, Россия. Бюджет 500–700 руб.",
       locations: ["Беларусь", "Россия"],
-      contacts: { whatsapp: "+375293334455" },
+      contacts: { max: "@example_windows" },
       status: "approved",
     },
     {
@@ -245,7 +245,7 @@ async function main() {
       description:
         "МФО/брокер покупает лиды на кредиты. До 1300 руб./лид, объём 200+/мес. Гео: Россия и Казахстан.",
       locations: ["Россия", "Казахстан"],
-      contacts: { telegram: "@credit_buyer", whatsapp: "+77019876543" },
+      contacts: { telegram: "@credit_buyer" },
       status: "approved",
     },
     {
@@ -278,7 +278,7 @@ async function main() {
       description:
         "Лиды компаний 20–200 сотрудников на внедрение CRM. CPL 3500–5000 руб. Гео: РФ, Европа (удалённо).",
       locations: ["Россия", "Европа (удалённо)", "Мир (online)"],
-      contacts: { telegram: "@b2b_crm_leads", whatsapp: "+79031110022" },
+      contacts: { telegram: "@b2b_crm_leads" },
       status: "approved",
     },
     {
@@ -322,7 +322,7 @@ async function main() {
       description:
         "Лиды на банкротство физлиц и корпоративные споры. CPL 1800–3200 руб. Гео: РФ, Казахстан.",
       locations: ["Россия", "Казахстан"],
-      contacts: { telegram: "@legal_leads", whatsapp: "+79035550011" },
+      contacts: { telegram: "@legal_leads" },
       status: "approved",
     },
     {
@@ -344,7 +344,7 @@ async function main() {
       description:
         "B2B-заявки на клининг. CPL 600 руб. Гео: Польша, Германия, Чехия.",
       locations: ["Польша", "Германия", "Чехия"],
-      contacts: { telegram: "@cleaning_eu", whatsapp: "+48123456789" },
+      contacts: { telegram: "@cleaning_eu" },
       status: "approved",
     },
     {
@@ -377,7 +377,7 @@ async function main() {
       description:
         "Страховой брокер ищет лиды на ОСАГО/КАСКО. Бюджет 250–400 руб. Гео: РФ.",
       locations: ["Россия", "Россия — Санкт-Петербург"],
-      contacts: { phone: "+79038887766", whatsapp: "+79038887766" },
+      contacts: { phone: "+79038887766" },
       status: "pending",
     },
     {
@@ -410,7 +410,7 @@ async function main() {
       description:
         "Заявки на дизайн-проекты квартир. CPL 2000 руб. Гео: Алматы, Минск.",
       locations: ["Казахстан — Алматы", "Беларусь — Минск"],
-      contacts: { whatsapp: "+77015556677" },
+      contacts: { max: "@example_design" },
       status: "pending",
     },
     {
@@ -469,7 +469,7 @@ async function main() {
           locations: def.locations,
           contactTelegram: def.contacts.telegram ?? null,
           contactPhone: def.contacts.phone ?? null,
-          contactWhatsapp: def.contacts.whatsapp ?? null,
+          contactMax: def.contacts.max ?? null,
           status: def.status,
           rejectionReason: def.rejectionReason ?? null,
         },

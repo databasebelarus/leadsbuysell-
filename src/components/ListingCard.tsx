@@ -51,7 +51,7 @@ export function ListingCard({
             {listing.title}
           </h3>
           <p
-            className={`text-sm leading-relaxed text-[var(--muted)] ${
+            className={`whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--muted)] ${
               compact ? "mb-2 line-clamp-2" : "mb-3 line-clamp-3"
             }`}
           >

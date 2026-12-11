@@ -223,7 +223,7 @@ textarea {
   color: #0369a1;
 }
 
-.contact-button--whatsapp {
+.contact-button--max {
   background: #e7f8ee;
   color: #166534;
 }
@@ -319,7 +319,7 @@ textarea {
   color: #e0f2fe;
 }
 
-:root[data-theme="dark"] .contact-button--whatsapp {
+:root[data-theme="dark"] .contact-button--max {
   background: #14532d;
   color: #dcfce7;
 }

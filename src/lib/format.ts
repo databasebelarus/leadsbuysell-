@@ -52,11 +52,6 @@ export function phoneDigits(value: string) {
   return value.replace(/[^\d+]/g, "");
 }
 
-export function whatsappHref(value: string) {
-  const digits = phoneDigits(value).replace(/^\+/, "");
-  return `https://wa.me/${digits}`;
-}
-
 export function asLocationList(value: unknown) {
   return parseLocations(value);
 }

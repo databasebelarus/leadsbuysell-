@@ -122,7 +122,7 @@ export default function DashboardPage() {
             {listing.title}
           </Link>
         </h3>
-        <p className="line-clamp-2 text-sm text-[var(--muted)]">
+        <p className="line-clamp-2 whitespace-pre-wrap break-words text-sm text-[var(--muted)]">
           {listing.description}
         </p>
         <div className="flex flex-wrap gap-1.5">

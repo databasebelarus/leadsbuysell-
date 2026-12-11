@@ -6,7 +6,7 @@ type Props = {
   telegram?: string | null;
   phone?: string | null;
   email?: string | null;
-  whatsapp?: string | null;
+  max?: string | null;
 };
 
 function telegramAccountLabel(value: string) {
@@ -18,7 +18,7 @@ function telegramAccountLabel(value: string) {
   return account.startsWith("+") ? account : `@${account}`;
 }
 
-export function ContactButtons({ telegram, phone, email, whatsapp }: Props) {
+export function ContactButtons({ telegram, phone, email, max }: Props) {
   const [copyNotice, setCopyNotice] = useState<{ success: boolean } | null>(
     null,
   );
@@ -55,12 +55,12 @@ export function ContactButtons({ telegram, phone, email, whatsapp }: Props) {
           className: "contact-button--email",
         }
       : null,
-    whatsapp
+    max
       ? {
-          key: "whatsapp",
-          service: "WhatsApp",
-          contact: whatsapp,
-          className: "contact-button--whatsapp",
+          key: "max",
+          service: "MAX",
+          contact: max,
+          className: "contact-button--max",
         }
       : null,
   ].filter(Boolean) as Array<{

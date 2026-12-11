@@ -54,14 +54,14 @@ export const listingSchema = z
       .or(z.literal(""))
       .optional()
       .nullable(),
-    contactWhatsapp: z.string().trim().max(50).optional().nullable(),
+    contactMax: z.string().trim().max(50).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     const hasContact = [
       data.contactTelegram,
       data.contactPhone,
       data.contactEmail,
-      data.contactWhatsapp,
+      data.contactMax,
     ].some((v) => v && v.trim().length > 0);
     if (!hasContact) {
       ctx.addIssue({
