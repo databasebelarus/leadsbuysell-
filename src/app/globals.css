@@ -118,6 +118,14 @@ a {
   color: var(--telegram-link);
 }
 
+.listing-author-link {
+  text-decoration: underline;
+}
+
+.listing-author-link:hover {
+  color: var(--brand);
+}
+
 button,
 input,
 select,

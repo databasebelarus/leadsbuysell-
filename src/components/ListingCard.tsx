@@ -71,12 +71,18 @@ export function ListingCard({
               <span className="chip">+{listing.locations.length - 3}</span>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-            <span>{listing.user.name}</span>
-            <span>{formatDate(listing.createdAt)}</span>
-            {isAdmin && <span>Просмотров: {listing.viewCount}</span>}
-          </div>
         </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+          {listing.status === "approved" && !listing.isPaused ? (
+            <Link href={`/users/${listing.user.id}`} className="listing-author-link font-semibold">
+              {listing.user.name}
+            </Link>
+          ) : (
+            <span>{listing.user.name}</span>
+          )}
+          <span>{formatDate(listing.createdAt)}</span>
+          {isAdmin && <span>Просмотров: {listing.viewCount}</span>}
+        </div>
       </div>
       {isAdmin && (
         <AdminListingControls

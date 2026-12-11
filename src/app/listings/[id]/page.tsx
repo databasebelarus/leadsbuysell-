@@ -154,23 +154,28 @@ export default async function ListingDetailPage({
       </nav>
 
       <article className="card-surface space-y-5 p-5">
-        <div className="flex flex-wrap gap-2">
-          <TypeBadge type={listing.type} />
-          <span className="chip">{listing.category.name}</span>
-          {(listing.status !== "approved" || listing.isPaused) && (
-            <StatusBadge status={listing.status} isPaused={listing.isPaused} />
-          )}
-        </div>
-
-        <div>
-          <h1 className="font-[family-name:var(--font-fraunces)] text-3xl leading-tight sm:text-4xl">
-            {listing.title}
-          </h1>
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            {listing.user.name} · {formatDate(listing.createdAt)}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            <TypeBadge type={listing.type} />
+            <span className="chip">{listing.category.name}</span>
+            {(listing.status !== "approved" || listing.isPaused) && (
+              <StatusBadge status={listing.status} isPaused={listing.isPaused} />
+            )}
+          </div>
+          <p className="ml-auto max-w-full break-words text-right text-sm text-[var(--muted)]">
+            {listing.status === "approved" && !listing.isPaused ? (
+              <Link href={`/users/${listing.user.id}`} className="listing-author-link font-semibold">
+                {listing.user.name}
+              </Link>
+            ) : listing.user.name}{" "}
+            · {formatDate(listing.createdAt)}
             {isAdmin && <> · Просмотров: {listing.viewCount}</>}
           </p>
         </div>
+
+        <h1 className="font-[family-name:var(--font-fraunces)] text-3xl leading-tight sm:text-4xl">
+          {listing.title}
+        </h1>
 
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
