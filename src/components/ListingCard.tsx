@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Listing } from "@/lib/types";
 import { formatDate } from "@/lib/format";
+import { isPaidPlacementActive } from "@/lib/paid-placement";
 import { AdminListingControls } from "./AdminListingControls";
 import { TypeBadge } from "./StatusBadge";
 
@@ -17,10 +18,11 @@ export function ListingCard({
   compact?: boolean;
   showPaidPlacementBadge?: boolean;
 }) {
+  const paidPlacement = isPaidPlacementActive(listing);
   return (
     <article
       className={`card-surface rise-in overflow-hidden transition hover:-translate-y-0.5 ${
-        listing.isPaidPlacement
+        paidPlacement
           ? "paid-placement-card"
           : "hover:border-[#b9cbc2]"
       }`}
@@ -38,7 +40,7 @@ export function ListingCard({
           >
             {listing.category.name}
           </Link>
-          {listing.isPaidPlacement && showPaidPlacementBadge && (
+          {paidPlacement && showPaidPlacementBadge && (
             <span className="chip text-[var(--brand)]">Реклама</span>
           )}
         </div>

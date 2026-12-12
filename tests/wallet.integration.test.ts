@@ -126,7 +126,7 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     ]);
     assert.equal(results[0].id, results[1].id);
     const bumped = await prisma.listing.findUniqueOrThrow({ where: { id: 998103 } });
-    assert.equal(bumped.bumpedAt?.getTime(), before.bumpedAt?.getTime());
+    assert.ok(bumped.bumpedAt && bumped.bumpedAt.getTime() > (before.bumpedAt?.getTime() ?? 0));
     assert.ok(bumped.sortAt >= before.sortAt);
     assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 100);
     await assert.rejects(() => purchaseWithWallet(998100, randomUUID(), 998101, "placement", 101));

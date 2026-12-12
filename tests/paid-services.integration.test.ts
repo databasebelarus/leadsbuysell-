@@ -110,7 +110,7 @@ test("test GMPay orders are reconciled and paid notifications are applied once",
     bumpProvider.status = 2;
     assert.equal((await notify(bumpProvider)).status, 200);
     const bumped = await prisma.listing.findUniqueOrThrow({ where: { id: 998002 } });
-    assert.equal(bumped.bumpedAt?.getTime(), before.bumpedAt?.getTime());
+    assert.ok(bumped.bumpedAt && bumped.bumpedAt.getTime() > (before.bumpedAt?.getTime() ?? 0));
     assert.ok(bumped.sortAt.getTime() >= before.sortAt.getTime());
 
     const queued = await reservePaidService(998001, 998003, "bump", "USD", 50);

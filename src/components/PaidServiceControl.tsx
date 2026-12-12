@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatServicePrice, type PaidServiceCurrency } from "@/lib/paid-service-pricing";
+import { purchasePaidService } from "@/lib/paid-service-client";
 
 export type PaidServiceOffer = {
   enabled: boolean;
@@ -32,40 +33,26 @@ export function PaidServiceControl({
   offer: PaidServiceOffer;
   onChanged: () => void;
 }) {
-  const [busy, setBusy] = useState<"placement" | "bump" | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function purchase(service: "placement" | "bump", amountMinor: number) {
     if (!confirm(`Списать ${formatServicePrice(amountMinor)} USD с кошелька?`)) return;
-    setBusy(service);
+    setBusy(true);
     setError("");
     try {
-      const key = `test-wallet-purchase-${listingId}-${service}-${amountMinor}`;
-      const id = sessionStorage.getItem(key) ?? crypto.randomUUID();
-      sessionStorage.setItem(key, id);
-      const response = await fetch("/api/paid-services", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, listingId, service, currency: "USD", amountMinor }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        if (response.status < 500 && response.status !== 401 && response.status !== 403) sessionStorage.removeItem(key);
-        if (response.status === 402) document.getElementById("wallet")?.scrollIntoView({ behavior: "smooth" });
-        throw new Error(data.error || "Не удалось оплатить услугу.");
-      }
-      sessionStorage.removeItem(key);
+      await purchasePaidService(listingId, service, amountMinor);
       onChanged();
     } catch (purchaseError) {
       setError(purchaseError instanceof Error ? purchaseError.message : "Не удалось оплатить услугу");
       onChanged();
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
   async function retryOrder(id: string) {
-    setBusy("bump");
+    setBusy(true);
     setError("");
     try {
       const response = await fetch("/api/paid-services/retry", {
@@ -77,7 +64,7 @@ export function PaidServiceControl({
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось проверить счёт");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
@@ -95,7 +82,7 @@ export function PaidServiceControl({
             order.status === "paid" ? "оплачен, ожидает публикации" :
             order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть счёт</a> : "счёт подготавливается"}
           {order.status === "creating" && (
-            <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy !== null}
+            <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy}
               onClick={() => void retryOrder(order.id)}>
               Повторить запрос счёта
             </button>
@@ -104,13 +91,8 @@ export function PaidServiceControl({
       ))}
       {active && offer.currency === "USD" && <div className="flex flex-wrap gap-2">
         {offer.placementPriceMinor !== null && !placementActive && !orders.some((order) => order.service === "placement") && (
-          <button type="button" className="btn btn-secondary" disabled={busy !== null} onClick={() => void purchase("placement", offer.placementPriceMinor!)}>
-            {busy === "placement" ? "Оплачиваем…" : `На главную на 10 дней — ${formatServicePrice(offer.placementPriceMinor)} USD`}
-          </button>
-        )}
-        {offer.bumpPriceMinor !== null && !orders.some((order) => order.service === "bump") && (
-          <button type="button" className="btn btn-secondary" disabled={busy !== null} onClick={() => void purchase("bump", offer.bumpPriceMinor!)}>
-            {busy === "bump" ? "Оплачиваем…" : `Платный UP — ${formatServicePrice(offer.bumpPriceMinor)} USD`}
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void purchase("placement", offer.placementPriceMinor!)}>
+            {busy ? "Оплачиваем…" : `На главную на 10 дней — ${formatServicePrice(offer.placementPriceMinor)} USD`}
           </button>
         )}
       </div>}

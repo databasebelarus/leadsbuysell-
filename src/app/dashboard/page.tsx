@@ -173,6 +173,15 @@ export default function DashboardPage() {
               listingId={listing.id}
               bumpedAt={listing.bumpedAt}
               isAdmin={user?.role === "admin"}
+              paidBumpPriceMinor={
+                paidOffer?.currency === "USD" &&
+                paidOffer.bumpPriceMinor !== null &&
+                !paidOffer.orders.some(
+                  (order) => order.listingId === listing.id && order.service === "bump",
+                )
+                  ? paidOffer.bumpPriceMinor
+                  : null
+              }
               onBumped={() => void reload()}
             />
           )}
@@ -273,30 +282,40 @@ export default function DashboardPage() {
         </button>
       </section>
 
-      {isListingFormOpen && (
-        <div
-          ref={listingFormRef}
-          id="listing-form"
-          className="scroll-mt-24"
-        >
-          <ListingForm
-            key={editing?.id ?? "new"}
-            categories={categories}
-            initial={editing}
-            onSaved={async () => {
-              setListingNotice(
-                editing
-                  ? "Изменения отправлены на повторную модерацию. После проверки объявление снова появится в каталоге."
-                  : "Объявление отправлено на модерацию. После проверки оно появится в каталоге объявлений.",
-              );
-              setEditing(null);
-              setIsListingFormOpen(false);
-              setSelectedListingStatus("pending");
-              await reload();
-            }}
-          />
-        </div>
-      )}
+      <div
+        className={`grid gap-5 ${
+          isListingFormOpen
+            ? "lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start"
+            : ""
+        }`}
+      >
+        {isListingFormOpen && (
+          <div
+            ref={listingFormRef}
+            id="listing-form"
+            className="scroll-mt-24"
+          >
+            <ListingForm
+              key={editing?.id ?? "new"}
+              categories={categories}
+              initial={editing}
+              onSaved={async () => {
+                setListingNotice(
+                  editing
+                    ? "Изменения отправлены на повторную модерацию. После проверки объявление снова появится в каталоге."
+                    : "Объявление отправлено на модерацию. После проверки оно появится в каталоге объявлений.",
+                );
+                setEditing(null);
+                setIsListingFormOpen(false);
+                setSelectedListingStatus("pending");
+                await reload();
+              }}
+            />
+          </div>
+        )}
+        <WalletControl refresh={now} />
+      </div>
+
       {listingNotice && (
         <p
           role="status"
@@ -307,8 +326,6 @@ export default function DashboardPage() {
         </p>
       )}
       {paidOfferError && <p role="alert" className="text-sm text-[var(--danger)]">{paidOfferError}</p>}
-
-      <WalletControl refresh={now} />
 
       <section id="my-listings" className="space-y-3">
         <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">

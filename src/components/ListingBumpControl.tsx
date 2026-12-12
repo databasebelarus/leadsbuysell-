@@ -4,21 +4,26 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SITE_TIME_ZONE } from "@/lib/format";
 import { LISTING_BUMP_COOLDOWN_MS } from "@/lib/listing-bump-constants";
+import { purchasePaidService } from "@/lib/paid-service-client";
+import { formatServicePrice } from "@/lib/paid-service-pricing";
 
 export function ListingBumpControl({
   listingId,
   bumpedAt,
   isAdmin = false,
+  paidBumpPriceMinor = null,
   onBumped,
 }: {
   listingId: number;
   bumpedAt: string | null;
   isAdmin?: boolean;
+  paidBumpPriceMinor?: number | null;
   onBumped?: () => void;
 }) {
   const router = useRouter();
   const [now, setNow] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
   const [serverAvailableAt, setServerAvailableAt] = useState<number | null>(
     null,
@@ -67,6 +72,24 @@ export function ListingBumpControl({
     }
   }
 
+  async function paidBump() {
+    if (paidBumpPriceMinor === null) return;
+    if (!confirm(`Списать ${formatServicePrice(paidBumpPriceMinor)} USD с кошелька?`)) return;
+    setError("");
+    setPaying(true);
+    try {
+      await purchasePaidService(listingId, "bump", paidBumpPriceMinor);
+      setServerAvailableAt(Date.now() + LISTING_BUMP_COOLDOWN_MS);
+      if (onBumped) onBumped();
+      else router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось оплатить услугу");
+      if (onBumped) onBumped();
+    } finally {
+      setPaying(false);
+    }
+  }
+
   const nextBumpLabel =
     availableAt === null
       ? ""
@@ -82,23 +105,38 @@ export function ListingBumpControl({
 
   return (
     <div className="space-y-1">
-      <button
-        type="button"
-        className="btn btn-secondary"
-        onClick={() => void bump()}
-        disabled={busy || coolingDown}
-        title={
-          coolingDown
-            ? `Следующее поднятие: ${nextBumpLabel}${now === null ? "" : " (по Минску)"}`
-            : "Поднять объявление в каталоге"
-        }
-      >
-        {busy
-          ? "Поднимаем…"
-          : coolingDown
-            ? `UP доступен ${nextBumpLabel}`
-            : "UP"}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => void bump()}
+          disabled={busy || paying || coolingDown}
+          title={
+            coolingDown
+              ? `Следующее поднятие: ${nextBumpLabel}${now === null ? "" : " (по Минску)"}`
+              : "Поднять объявление в каталоге"
+          }
+        >
+          {busy
+            ? "Поднимаем…"
+            : coolingDown
+              ? `UP доступен ${nextBumpLabel}`
+              : "UP"}
+        </button>
+        {coolingDown && paidBumpPriceMinor !== null && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void paidBump()}
+            disabled={busy || paying}
+            title="Поднять объявление сейчас, не дожидаясь бесплатного UP"
+          >
+            {paying
+              ? "Оплачиваем…"
+              : `Платный UP — ${formatServicePrice(paidBumpPriceMinor)} USD`}
+          </button>
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-xs text-[var(--danger)]">
           {error}

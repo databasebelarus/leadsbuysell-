@@ -183,7 +183,9 @@ export async function purchaseWithWallet(
     await transaction.wallet.update({ where: { userId }, data: { balanceMinor } });
     await transaction.listing.update({
       where: { id: listingId },
-      data: service === "placement" ? newPlacementPeriod(now, true) : { sortAt: now, lastRefreshedAt: now },
+      data: service === "placement"
+        ? newPlacementPeriod(now, true)
+        : { sortAt: now, lastRefreshedAt: now, bumpedAt: now },
     });
     return transaction.walletTransaction.create({
       data: { id, userId, kind: service, listingId, amountMinor: -price, balanceAfterMinor: balanceMinor },

@@ -117,7 +117,7 @@ async function applyProviderState(orderId: string, provider: GatewayOrder): Prom
       });
     } else if (visible) {
       await transaction.listing.update({
-        where: { id: listing.id }, data: { sortAt: now, lastRefreshedAt: now },
+        where: { id: listing.id }, data: { sortAt: now, lastRefreshedAt: now, bumpedAt: now },
       });
     }
     const fulfilled = order.service === "placement" || visible;
@@ -203,7 +203,7 @@ export async function fulfillQueuedPaidBump(orderId: string): Promise<void> {
     }
     if (listing.status !== "approved" || listing.isPaused) return;
     const now = new Date();
-    await transaction.listing.update({ where: { id: listing.id }, data: { sortAt: now, lastRefreshedAt: now } });
+    await transaction.listing.update({ where: { id: listing.id }, data: { sortAt: now, lastRefreshedAt: now, bumpedAt: now } });
     await transaction.paidServiceOrder.update({ where: { id: order.id }, data: { fulfilledAt: now } });
     await releaseReservation(transaction, order.id);
   });

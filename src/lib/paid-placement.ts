@@ -35,3 +35,24 @@ export function hasPlacementTime(period: PlacementPeriod, now: Date): boolean {
   if (!period.paidPlacementUntil) return false;
   return period.paidPlacementUntil > (period.paidPlacementPausedAt ?? now);
 }
+
+export type SerializedPlacementPeriod = {
+  isPaidPlacement: boolean;
+  paidPlacementUntil?: string | null;
+  paidPlacementPausedAt?: string | null;
+};
+
+/** Рекламное размещение: выданное администратором или оплаченное с баланса. */
+export function isPaidPlacementActive(
+  listing: SerializedPlacementPeriod,
+  now: Date = new Date(),
+): boolean {
+  if (listing.isPaidPlacement) return true;
+  if (!listing.paidPlacementUntil) return false;
+  const until = new Date(listing.paidPlacementUntil).getTime();
+  if (!Number.isFinite(until)) return false;
+  const pausedAt = listing.paidPlacementPausedAt
+    ? new Date(listing.paidPlacementPausedAt).getTime()
+    : null;
+  return until > (pausedAt ?? now.getTime());
+}
