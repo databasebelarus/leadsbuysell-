@@ -82,7 +82,8 @@ export async function POST(request: Request) {
     }
     const matchesSnapshot = (tradeId: string, actualAmount: string, address: string) =>
       payload.trade_id === tradeId &&
-      (!actualAmount || !payload.actual_amount || sameGmpayAmount(payload.actual_amount, actualAmount, 6)) &&
+      (!actualAmount || sameGmpayAmount(actualAmount, "0", 6) || !payload.actual_amount ||
+        sameGmpayAmount(payload.actual_amount, actualAmount, 6)) &&
       (!address || !payload.receive_address || payload.receive_address === address);
     if (order.tradeId && order.actualAmount && order.receiveAddress &&
         !matchesSnapshot(order.tradeId, order.actualAmount, order.receiveAddress)) {

@@ -55,8 +55,10 @@ export async function reservePaidService(
 }
 
 function sameSnapshot(order: PaidServiceOrder, provider: GatewayOrder): boolean {
+  // A selectable order stores a zero amount until the payer picks a network.
+  const storedAmount = order.actualAmount && !sameGmpayAmount(order.actualAmount, "0", 6) ? order.actualAmount : null;
   return (!order.tradeId || order.tradeId === provider.trade_id) &&
-    (!order.actualAmount || !provider.actual_amount || sameGmpayAmount(order.actualAmount, provider.actual_amount, 6)) &&
+    (!storedAmount || !provider.actual_amount || sameGmpayAmount(storedAmount, provider.actual_amount, 6)) &&
     (!order.receiveAddress || !provider.receive_address || order.receiveAddress === provider.receive_address) &&
     (!order.paymentUrl || order.paymentUrl === provider.payment_url);
 }
