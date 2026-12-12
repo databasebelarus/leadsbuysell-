@@ -14,7 +14,7 @@ type GatewayConfig = {
 };
 
 const DEFAULT_BASE_URL = "https://pay-test.leadsbuysell.ru";
-const DEFAULT_ORDER_NAME = "Test service - Nile only";
+const DEFAULT_ORDER_NAME = "LeadsBuySell";
 const DEFAULT_NETWORK = "tron";
 const DEFAULT_ALLOWED_NETWORKS = ["tron", "bsc"];
 
@@ -43,7 +43,7 @@ export function gmpayTestConfig(): GatewayConfig | null {
   if (process.env.GMPAY_TEST_ENABLED !== "true") return null;
   const { GMPAY_TEST_PID: pid, GMPAY_TEST_SECRET: secret } = process.env;
   if (!pid || !/^\d{1,128}$/.test(pid) || !secret) {
-    throw new Error("GMPay test credentials are not configured");
+    throw new Error("GMPay credentials are not configured");
   }
   const baseUrl = (process.env.GMPAY_TEST_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
   const notifyUrl = process.env.GMPAY_TEST_NOTIFY_URL || `${baseUrl}/gmpay-test-webhook`;
@@ -78,7 +78,7 @@ function validateOrder(value: unknown, order: ExpectedOrder, config: GatewayConf
   const result = gatewayOrderSchema.safeParse(value);
   if (!result.success) {
     const fields = [...new Set(result.error.issues.map((issue) => issue.path.join(".")))].join(", ");
-    throw new GmpayGatewayError(`GMPay вернул некорректные поля счёта: ${fields}`);
+    throw new GmpayGatewayError(`GMPay РІРµСЂРЅСѓР» РЅРµРєРѕСЂСЂРµРєС‚РЅС‹Рµ РїРѕР»СЏ СЃС‡С‘С‚Р°: ${fields}`);
   }
   const parsed = result.data;
   const paymentUrl = new URL(parsed.payment_url);
@@ -94,7 +94,7 @@ function validateOrder(value: unknown, order: ExpectedOrder, config: GatewayConf
       (unselected ? assetAmount !== null && assetAmount !== BigInt(0) : assetAmount === null || assetAmount <= BigInt(0)) ||
       paymentUrl.origin !== config.baseUrl || paymentUrl.username || paymentUrl.password ||
       !Number.isSafeInteger(parsed.expiration_time * 1000)) {
-    throw new GmpayGatewayError("GMPay вернул неожиданные параметры счёта");
+    throw new GmpayGatewayError("GMPay РІРµСЂРЅСѓР» РЅРµРѕР¶РёРґР°РЅРЅС‹Рµ РїР°СЂР°РјРµС‚СЂС‹ СЃС‡С‘С‚Р°");
   }
   return parsed;
 }
@@ -109,12 +109,12 @@ async function requestGateway(url: string, init?: RequestInit) {
       signal: AbortSignal.timeout(30_000),
     });
   } catch (error) {
-    console.error("GMPay test connection failed:", error instanceof Error ? error.name : "unknown error");
-    throw new GmpayGatewayError("Не удалось соединиться с тестовым GMPay");
+    console.error("GMPay connection failed:", error instanceof Error ? error.name : "unknown error");
+    throw new GmpayGatewayError("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕРµРґРёРЅРёС‚СЊСЃСЏ СЃ С‚РµСЃС‚РѕРІС‹Рј GMPay");
   }
   const body: unknown = await response.json().catch(() => null);
   const envelopeResult = z.object({ status_code: z.number(), data: z.unknown().nullable() }).safeParse(body);
-  if (!envelopeResult.success) throw new GmpayGatewayError("GMPay вернул некорректный ответ");
+  if (!envelopeResult.success) throw new GmpayGatewayError("GMPay РІРµСЂРЅСѓР» РЅРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ РѕС‚РІРµС‚");
   const envelope = envelopeResult.data;
   return { ok: response.ok, httpStatus: response.status, ...envelope };
 }
@@ -125,7 +125,7 @@ export async function queryGmpayOrder(config: GatewayConfig, order: ExpectedOrde
   const response = await requestGateway(`${config.baseUrl}/payments/gmpay/v1/order/query?${query}`);
   if (response.httpStatus === 404 && response.status_code === 10001) return null;
   if (!response.ok || response.status_code !== 200 || !response.data) {
-    throw new GmpayGatewayError(`Запрос GMPay отклонён: HTTP ${response.httpStatus}, код ${response.status_code}`);
+    throw new GmpayGatewayError(`Р—Р°РїСЂРѕСЃ GMPay РѕС‚РєР»РѕРЅС‘РЅ: HTTP ${response.httpStatus}, РєРѕРґ ${response.status_code}`);
   }
   return validateOrder(response.data, order, config);
 }
@@ -154,7 +154,7 @@ export async function createGmpayOrder(config: GatewayConfig, order: ExpectedOrd
     return existing;
   }
   if (!response.ok || response.status_code !== 200 || !response.data) {
-    throw new GmpayGatewayError(`Создание счёта отклонено: HTTP ${response.httpStatus}, код ${response.status_code}`);
+    throw new GmpayGatewayError(`РЎРѕР·РґР°РЅРёРµ СЃС‡С‘С‚Р° РѕС‚РєР»РѕРЅРµРЅРѕ: HTTP ${response.httpStatus}, РєРѕРґ ${response.status_code}`);
   }
   return validateOrder(response.data, order, config);
 }

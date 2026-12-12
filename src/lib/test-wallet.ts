@@ -20,21 +20,21 @@ async function lockWallet(transaction: Prisma.TransactionClient, userId: number)
 }
 
 export async function createWalletTopup(userId: number, id: string, amountMinor: number) {
-  if (!gmpayTestConfig()) throw new PaidServiceError("Тестовая оплата пока недоступна", 503);
+  if (!gmpayTestConfig()) throw new PaidServiceError("РўРµСЃС‚РѕРІР°СЏ РѕРїР»Р°С‚Р° РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°", 503);
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || amountMinor > 100_000_000) {
-    throw new PaidServiceError("Некорректная сумма пополнения", 400);
+    throw new PaidServiceError("РќРµРєРѕСЂСЂРµРєС‚РЅР°СЏ СЃСѓРјРјР° РїРѕРїРѕР»РЅРµРЅРёСЏ", 400);
   }
   return prisma.$transaction(async (transaction) => {
     await lockWallet(transaction, userId);
     const existing = await transaction.walletTopup.findUnique({ where: { id } });
     if (existing) {
       if (existing.userId !== userId || existing.amountMinor !== amountMinor) {
-        throw new PaidServiceError("Идентификатор пополнения уже используется", 409);
+        throw new PaidServiceError("РРґРµРЅС‚РёС„РёРєР°С‚РѕСЂ РїРѕРїРѕР»РЅРµРЅРёСЏ СѓР¶Рµ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ", 409);
       }
       return existing;
     }
     if (await transaction.paidServiceOrder.findUnique({ where: { id }, select: { id: true } })) {
-      throw new PaidServiceError("Идентификатор пополнения уже используется", 409);
+      throw new PaidServiceError("РРґРµРЅС‚РёС„РёРєР°С‚РѕСЂ РїРѕРїРѕР»РЅРµРЅРёСЏ СѓР¶Рµ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ", 409);
     }
     return transaction.walletTopup.create({ data: { id, userId, amountMinor } });
   }, { isolationLevel: "ReadCommitted" });
@@ -59,7 +59,7 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
     if (order.status === "review") return order;
     if (order.status === "paid") {
       if (provider.status !== 2 || provider.status_detail !== "paid") {
-        console.error(`Previously credited test wallet top-up ${id} changed state and requires manual review`);
+        console.error(`Previously credited wallet top-up ${id} changed state and requires manual review`);
         return transaction.walletTopup.update({ where: { id }, data: { status: "review" } });
       }
       return order;
@@ -81,13 +81,13 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
       if (received === null || received === BigInt(0)) {
         return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "closed" } });
       }
-      console.error(`Closed test wallet top-up ${id} reports a payable amount and requires manual review`);
+      console.error(`Closed wallet top-up ${id} reports a payable amount and requires manual review`);
       return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "review" } });
     }
     if (provider.status !== 2 || provider.status_detail !== "paid" ||
         order.amountMinor <= 0 || order.amountMinor > 100_000_000 || wallet.balanceMinor < 0 ||
         wallet.balanceMinor > MAX_BALANCE_MINOR - order.amountMinor) {
-      console.error(`Test wallet top-up ${id} requires manual review`);
+      console.error(`Wallet top-up ${id} requires manual review`);
       return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "review" } });
     }
     const balanceMinor = wallet.balanceMinor + order.amountMinor;
@@ -103,9 +103,9 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
 
 export async function reconcileWalletTopup(id: string, validateProvider?: (provider: GatewayOrder) => boolean) {
   const config = gmpayTestConfig();
-  if (!config) throw new PaidServiceError("Тестовая оплата пока недоступна", 503);
+  if (!config) throw new PaidServiceError("РўРµСЃС‚РѕРІР°СЏ РѕРїР»Р°С‚Р° РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°", 503);
   const order = await prisma.walletTopup.findUnique({ where: { id } });
-  if (!order) throw new PaidServiceError("Счёт не найден", 404);
+  if (!order) throw new PaidServiceError("РЎС‡С‘С‚ РЅРµ РЅР°Р№РґРµРЅ", 404);
   if (order.status === "review") return order;
   const expected = { id, currency: "USD", amountMinor: order.amountMinor };
   const existing = await queryGmpayOrder(config, expected);
@@ -114,7 +114,7 @@ export async function reconcileWalletTopup(id: string, validateProvider?: (provi
   }
   const provider = existing ?? await createGmpayOrder(config, expected);
   if (validateProvider && !validateProvider(provider)) {
-    throw new PaidServiceError("Уведомление не соответствует счёту", 400);
+    throw new PaidServiceError("РЈРІРµРґРѕРјР»РµРЅРёРµ РЅРµ СЃРѕРѕС‚РІРµС‚СЃС‚РІСѓРµС‚ СЃС‡С‘С‚Сѓ", 400);
   }
   return applyTopupState(id, provider);
 }
@@ -131,7 +131,7 @@ export async function processWalletTopups() {
     try {
       await reconcileWalletTopup(order.id);
     } catch (error) {
-      console.error(`Could not reconcile test wallet top-up ${order.id}`, error);
+      console.error(`Could not reconcile Wallet top-up ${order.id}`, error);
       await prisma.walletTopup.updateMany({
         where: { id: order.id, status: { in: ["creating", "pending"] } },
         data: { updatedAt: new Date() },
@@ -143,22 +143,22 @@ export async function processWalletTopups() {
 export async function purchaseWithWallet(
   userId: number, id: string, listingId: number, service: PaidService, amountMinor: number,
 ) {
-  if (!gmpayTestConfig()) throw new PaidServiceError("Тестовая оплата пока недоступна", 503);
+  if (!gmpayTestConfig()) throw new PaidServiceError("РўРµСЃС‚РѕРІР°СЏ РѕРїР»Р°С‚Р° РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°", 503);
   return prisma.$transaction(async (transaction) => {
     const wallet = await lockWallet(transaction, userId);
     const previous = await transaction.walletTransaction.findUnique({ where: { id } });
     if (previous) {
       if (previous.userId !== userId || previous.kind !== service ||
           previous.listingId !== listingId || previous.amountMinor !== -amountMinor) {
-        throw new PaidServiceError("Идентификатор покупки уже используется", 409);
+        throw new PaidServiceError("РРґРµРЅС‚РёС„РёРєР°С‚РѕСЂ РїРѕРєСѓРїРєРё СѓР¶Рµ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ", 409);
       }
       return previous;
     }
     await lockListing(transaction, listingId);
     const listing = await transaction.listing.findUnique({ where: { id: listingId } });
-    if (!listing || listing.userId !== userId) throw new PaidServiceError("Объявление не найдено", 404);
+    if (!listing || listing.userId !== userId) throw new PaidServiceError("РћР±СЉСЏРІР»РµРЅРёРµ РЅРµ РЅР°Р№РґРµРЅРѕ", 404);
     if (listing.status !== "approved" || listing.isPaused) {
-      throw new PaidServiceError("Услуга доступна только для опубликованного объявления", 409);
+      throw new PaidServiceError("РЈСЃР»СѓРіР° РґРѕСЃС‚СѓРїРЅР° С‚РѕР»СЊРєРѕ РґР»СЏ РѕРїСѓР±Р»РёРєРѕРІР°РЅРЅРѕРіРѕ РѕР±СЉСЏРІР»РµРЅРёСЏ", 409);
     }
     const reservation = await transaction.paidServiceReservation.findUnique({
       where: { listingId_service: { listingId, service } },
@@ -166,19 +166,19 @@ export async function purchaseWithWallet(
     const review = await transaction.paidServiceOrder.findFirst({
       where: { userId, listingId, service, status: "review" }, select: { id: true },
     });
-    if (reservation || review) throw new PaidServiceError("Предыдущий платёж ещё не завершён", 409);
+    if (reservation || review) throw new PaidServiceError("РџСЂРµРґС‹РґСѓС‰РёР№ РїР»Р°С‚С‘Р¶ РµС‰С‘ РЅРµ Р·Р°РІРµСЂС€С‘РЅ", 409);
     const now = new Date();
     if (service === "placement" && (listing.isPaidPlacement || hasPlacementTime(listing, now))) {
-      throw new PaidServiceError("Объявление уже размещено в рекламном блоке", 409);
+      throw new PaidServiceError("РћР±СЉСЏРІР»РµРЅРёРµ СѓР¶Рµ СЂР°Р·РјРµС‰РµРЅРѕ РІ СЂРµРєР»Р°РјРЅРѕРј Р±Р»РѕРєРµ", 409);
     }
     const settings = await transaction.paidServiceSettings.findUnique({ where: { id: 1 } });
     const price = service === "placement" ? settings?.placementPriceMinor : settings?.bumpPriceMinor;
     if (!settings || settings.currency !== "USD" || price == null ||
         price <= 0 || price > 100_000_000) {
-      throw new PaidServiceError("Услуга недоступна: администратор должен установить цену в USD", 409);
+      throw new PaidServiceError("РЈСЃР»СѓРіР° РЅРµРґРѕСЃС‚СѓРїРЅР°: Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂ РґРѕР»Р¶РµРЅ СѓСЃС‚Р°РЅРѕРІРёС‚СЊ С†РµРЅСѓ РІ USD", 409);
     }
-    if (price !== amountMinor) throw new PaidServiceError("Цена изменилась. Обновите страницу", 409);
-    if (wallet.balanceMinor < price) throw new PaidServiceError("Недостаточно средств. Пополните кошелёк", 402);
+    if (price !== amountMinor) throw new PaidServiceError("Р¦РµРЅР° РёР·РјРµРЅРёР»Р°СЃСЊ. РћР±РЅРѕРІРёС‚Рµ СЃС‚СЂР°РЅРёС†Сѓ", 409);
+    if (wallet.balanceMinor < price) throw new PaidServiceError("РќРµРґРѕСЃС‚Р°С‚РѕС‡РЅРѕ СЃСЂРµРґСЃС‚РІ. РџРѕРїРѕР»РЅРёС‚Рµ РєРѕС€РµР»С‘Рє", 402);
     const balanceMinor = wallet.balanceMinor - price;
     await transaction.wallet.update({ where: { userId }, data: { balanceMinor } });
     await transaction.listing.update({

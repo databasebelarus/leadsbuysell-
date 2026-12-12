@@ -43,7 +43,7 @@ async function readBody(request: Request): Promise<string> {
 export async function POST(request: Request) {
   try {
     const config = gmpayTestConfig();
-    if (!config) return new Response("test payments disabled", { status: 503 });
+    if (!config) return new Response("payments disabled", { status: 503 });
     const text = await readBody(request);
     let json: unknown;
     try {
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
     if (error instanceof PaidServiceError && error.status < 500) {
       return new Response(error.message, { status: error.status });
     }
-    console.error("GMPay test webhook failed", error);
+    console.error("GMPay webhook failed", error);
     return new Response("processing error", { status: 500 });
   }
 }

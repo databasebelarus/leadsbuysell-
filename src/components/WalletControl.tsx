@@ -72,10 +72,10 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
   if (wallet && !wallet.enabled) return null;
   return (
     <section id="wallet" className="card-surface scroll-mt-24 space-y-3 p-5">
-      <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">Тестовый кошелёк</h2>
+      <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">Кошелёк</h2>
       {wallet && <>
         <p>Баланс: <strong>{formatServicePrice(wallet.balanceMinor)} USD</strong></p>
-        <p className="text-sm text-[var(--muted)]">Только тестовые USDT в сети Nile. Не отправляйте реальные средства. Автоматического вывода и возврата нет; спорные платежи проверяет администратор.</p>
+        <p className="text-sm text-[var(--muted)]">Пополнение в USDT. Автоматического вывода и возврата нет; спорные платежи проверяет администратор.</p>
         <div className="flex flex-wrap items-end gap-2">
           <label className="field">
             <span>Сумма пополнения в USD</span>
@@ -87,7 +87,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
           <div key={order.id} className="text-sm">
             Пополнение {formatServicePrice(order.amountMinor)} USD:{" "}
             {order.status === "review" ? "требует проверки администратором" :
-              order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть тестовый счёт</a> : "счёт подготавливается"}
+              order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть счёт</a> : "счёт подготавливается"}
             {order.status === "creating" && <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy} onClick={() => void createTopup(order.amountMinor, order.id)}>Повторить запрос</button>}
           </div>
         ))}

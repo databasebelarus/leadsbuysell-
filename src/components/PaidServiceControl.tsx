@@ -36,7 +36,7 @@ export function PaidServiceControl({
   const [error, setError] = useState("");
 
   async function purchase(service: "placement" | "bump", amountMinor: number) {
-    if (!confirm(`Списать ${formatServicePrice(amountMinor)} USD с тестового кошелька?`)) return;
+    if (!confirm(`Списать ${formatServicePrice(amountMinor)} USD с кошелька?`)) return;
     setBusy(service);
     setError("");
     try {
@@ -85,7 +85,7 @@ export function PaidServiceControl({
   const orders = offer.orders.filter((order) => order.listingId === listingId);
   return (
     <div className="space-y-2 border-t border-[var(--line)] pt-3">
-      <p className="text-xs text-[var(--muted)]">Оплата с тестового кошелька в USD. <a href="#wallet" className="underline">Пополнить кошелёк</a></p>
+      <p className="text-xs text-[var(--muted)]">Оплата с кошелька в USD. <a href="#wallet" className="underline">Пополнить кошелёк</a></p>
       {offer.currency !== "USD" && <p className="text-sm">Платные услуги временно недоступны: цены должны быть установлены в USD.</p>}
       {placementActive && <p className="text-sm">Рекламное размещение активно или приостановлено.</p>}
       {orders.map((order) => (
@@ -93,7 +93,7 @@ export function PaidServiceControl({
           {order.service === "placement" ? "Размещение" : "Платный UP"}:{" "}
           {order.status === "review" ? "платёж требует проверки администратором" :
             order.status === "paid" ? "оплачен, ожидает публикации" :
-            order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть тестовый счёт</a> : "счёт подготавливается"}
+            order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть счёт</a> : "счёт подготавливается"}
           {order.status === "creating" && (
             <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy !== null}
               onClick={() => void retryOrder(order.id)}>

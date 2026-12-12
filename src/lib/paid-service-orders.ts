@@ -19,7 +19,7 @@ export async function reservePaidService(
   expectedCurrency: string,
   expectedAmountMinor: number,
 ): Promise<PaidServiceOrder> {
-  if (!gmpayTestConfig()) throw new PaidServiceError("Тестовая оплата пока недоступна", 503);
+  if (!gmpayTestConfig()) throw new PaidServiceError("Оплата пока недоступна", 503);
   return prisma.$transaction(async (transaction) => {
     await lockListing(transaction, listingId);
     const listing = await transaction.listing.findUnique({ where: { id: listingId } });
@@ -134,7 +134,7 @@ export async function reconcilePaidServiceOrder(
   validateProvider?: (provider: GatewayOrder) => boolean,
 ): Promise<PaidServiceOrder> {
   const config = gmpayTestConfig();
-  if (!config) throw new PaidServiceError("Тестовая оплата пока недоступна", 503);
+  if (!config) throw new PaidServiceError("Оплата пока недоступна", 503);
   const order = await prisma.paidServiceOrder.findUnique({ where: { id: orderId } });
   if (!order) throw new PaidServiceError("Счёт не найден", 404);
   if (order.status === "paid" || order.status === "review") return order;

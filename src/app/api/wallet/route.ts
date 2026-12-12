@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     if (error instanceof GmpayGatewayError) {
       return NextResponse.json({ error: `${error.message}. Проверьте незавершённые пополнения.` }, { status: 503 });
     }
-    console.error("Test wallet top-up failed", error);
+    console.error("Wallet top-up failed", error);
     return NextResponse.json({ error: "Не удалось получить счёт. Проверьте незавершённые пополнения." }, { status: 503 });
   }
 }

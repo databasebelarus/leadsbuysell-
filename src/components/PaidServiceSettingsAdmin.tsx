@@ -73,7 +73,7 @@ export function PaidServiceSettingsAdmin() {
       <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">Цены платных услуг</h2>
       <p className="text-sm text-[var(--muted)]">
         Пустое поле отключает продажу услуги. Сейчас цены задаются только в USD;
-        услуги оплачиваются с тестового кошелька. Пополнение — только тестовые USDT в сети Nile.
+        услуги оплачиваются с кошелька. Пополнение — в USDT.
       </p>
       <label className="field">
         <span>Валюта цен</span>
@@ -104,7 +104,7 @@ export function PaidServiceSettingsAdmin() {
         {saving ? "Сохраняем…" : "Сохранить цены"}
       </button>
       <div className="space-y-2 border-t border-[var(--line)] pt-4">
-        <h3 className="font-semibold">Незавершённые тестовые заказы</h3>
+        <h3 className="font-semibold">Незавершённые заказы</h3>
         <p className="text-sm text-[var(--muted)]">
           При статусе «требует проверки» сверьте заказ с GMPay перед любыми действиями. Показаны последние 100 заказов.
         </p>
@@ -119,7 +119,7 @@ export function PaidServiceSettingsAdmin() {
         ))}
       </div>
       <div className="space-y-2 border-t border-[var(--line)] pt-4">
-        <h3 className="font-semibold">Незавершённые тестовые пополнения</h3>
+        <h3 className="font-semibold">Незавершённые пополнения</h3>
         <p className="text-sm text-[var(--muted)]">Счета с ошибкой или частичной/избыточной оплатой требуют проверки в GMPay. Автоматического возврата нет.</p>
         {topups.length === 0 && <p className="text-sm">Нет незавершённых пополнений.</p>}
         {topups.map((topup) => (

@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: result.id, status: result.status, paymentUrl: result.paymentUrl });
   } catch (error) {
     if (error instanceof PaidServiceError) return NextResponse.json({ error: error.message }, { status: error.status });
-    console.error("Legacy test invoice retry failed", error);
+    console.error("Legacy invoice retry failed", error);
     return NextResponse.json({ error: "Не удалось проверить счёт. Повторите позже." }, { status: 503 });
   }
 }
