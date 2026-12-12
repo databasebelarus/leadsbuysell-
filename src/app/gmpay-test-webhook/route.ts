@@ -15,9 +15,9 @@ const notificationSchema = z.record(
   order_id: z.string().uuid(),
   amount: z.string(),
   actual_amount: z.string(),
-  receive_address: z.string().min(1),
+  receive_address: z.string(),
   token: z.string(),
-  status: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  status: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   signature: z.string(),
 }));
 
@@ -82,8 +82,8 @@ export async function POST(request: Request) {
     }
     const matchesSnapshot = (tradeId: string, actualAmount: string, address: string) =>
       payload.trade_id === tradeId &&
-      sameGmpayAmount(payload.actual_amount, actualAmount, 6) &&
-      payload.receive_address === address;
+      (!actualAmount || !payload.actual_amount || sameGmpayAmount(payload.actual_amount, actualAmount, 6)) &&
+      (!address || !payload.receive_address || payload.receive_address === address);
     if (order.tradeId && order.actualAmount && order.receiveAddress &&
         !matchesSnapshot(order.tradeId, order.actualAmount, order.receiveAddress)) {
       return new Response("order mismatch", { status: 400 });

@@ -26,7 +26,8 @@ const gatewayOrderSchema = z.object({
   amount: z.string(),
   currency: z.string(),
   actual_amount: z.string(),
-  receive_address: z.string().min(1).max(128),
+  // Empty until the payer selects a network on a selectable order.
+  receive_address: z.string().max(128),
   token: z.string(),
   network: z.string(),
   status: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
