@@ -124,7 +124,16 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
           <div key={order.id} className="text-sm">
             Пополнение {formatServicePrice(order.amountMinor)} USD:{" "}
             {order.status === "review" ? "требует проверки администратором" :
-              order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть счёт</a> : "счёт подготавливается"}
+              order.paymentUrl ? (
+                <a
+                  href={order.paymentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-sm btn-success ml-2"
+                >
+                  Оплатить счёт
+                </a>
+              ) : "счёт подготавливается"}
             {order.status === "creating" && <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy} onClick={() => void createTopup(order.amountMinor, order.id)}>Повторить запрос</button>}
             {(order.status === "creating" || order.status === "pending") && (
               <button
