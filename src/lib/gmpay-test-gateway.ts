@@ -83,13 +83,15 @@ function validateOrder(value: unknown, order: ExpectedOrder, config: GatewayConf
   const parsed = result.data;
   const paymentUrl = new URL(parsed.payment_url);
   const assetAmount = gmpayDecimalUnits(parsed.actual_amount, 6);
-  const selectable = parsed.status === 4;
+  // A selectable order keeps token, network and address empty until the payer
+  // picks a network; a closed or expired one may never have been selected.
+  const unselected = parsed.token === "" && parsed.network === "" && parsed.receive_address === "";
   if (parsed.order_id !== order.id || parsed.currency !== order.currency ||
       !sameGmpayAmount(parsed.amount, formatServicePrice(order.amountMinor), 2) ||
-      (selectable
-        ? parsed.token !== "" || parsed.network !== "" || parsed.receive_address !== ""
+      (unselected
+        ? parsed.status !== 3 && parsed.status !== 4
         : parsed.token !== "USDT" || !config.allowedNetworks.includes(parsed.network)) ||
-      (selectable ? assetAmount !== null && assetAmount !== BigInt(0) : assetAmount === null || assetAmount <= BigInt(0)) ||
+      (unselected ? assetAmount !== null && assetAmount !== BigInt(0) : assetAmount === null || assetAmount <= BigInt(0)) ||
       paymentUrl.origin !== config.baseUrl || paymentUrl.username || paymentUrl.password ||
       !Number.isSafeInteger(parsed.expiration_time * 1000)) {
     throw new GmpayGatewayError("GMPay вернул неожиданные параметры счёта");

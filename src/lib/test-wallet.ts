@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PaidService, Prisma, WalletTopup } from "@/generated/prisma/client";
 import { createGmpayOrder, gmpayTestConfig, queryGmpayOrder, type GatewayOrder } from "@/lib/gmpay-test-gateway";
-import { sameGmpayAmount } from "@/lib/gmpay-signature";
+import { gmpayDecimalUnits, sameGmpayAmount } from "@/lib/gmpay-signature";
 import { hasPlacementTime, newPlacementPeriod } from "@/lib/paid-placement";
 import { lockListing } from "@/lib/paid-service-locking";
 import { PaidServiceError } from "@/lib/paid-service-orders";
@@ -72,6 +72,15 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
     // Status 4 means the payer has not chosen a network yet.
     if ((provider.status === 1 || provider.status === 4) && provider.status_detail !== "overpaid") {
       return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "pending" } });
+    }
+    // A closed order that still shows a payable amount may have received funds.
+    if (provider.status === 3) {
+      const received = gmpayDecimalUnits(provider.actual_amount, 6);
+      if (received === null || received === BigInt(0)) {
+        return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "closed" } });
+      }
+      console.error(`Closed test wallet top-up ${id} reports a payable amount and requires manual review`);
+      return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "review" } });
     }
     if (provider.status !== 2 || provider.status_detail !== "paid" ||
         order.amountMinor <= 0 || order.amountMinor > 100_000_000 || wallet.balanceMinor < 0 ||
