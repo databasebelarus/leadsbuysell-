@@ -75,7 +75,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
       <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">Кошелёк</h2>
       {wallet && <>
         <p>Баланс: <strong>{formatServicePrice(wallet.balanceMinor)} USD</strong></p>
-        <p className="text-sm text-[var(--muted)]">Пополнение в USDT. Автоматического вывода и возврата нет; спорные платежи проверяет администратор.</p>
+        <p className="text-sm text-[var(--muted)]">Пополнение в USDT. Вывод средств — только через обращение к администратору сайта; спорные платежи рассматривает администратор.</p>
         <div className="flex flex-wrap items-end gap-2">
           <label className="field">
             <span>Сумма пополнения в USD</span>
