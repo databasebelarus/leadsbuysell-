@@ -8,10 +8,15 @@ type GatewayConfig = {
   baseUrl: string;
   notifyUrl: string;
   orderName: string;
+  /** Empty means the payer selects the network at checkout. */
+  network: string;
+  allowedNetworks: string[];
 };
 
 const DEFAULT_BASE_URL = "https://pay-test.leadsbuysell.ru";
 const DEFAULT_ORDER_NAME = "Test service - Nile only";
+const DEFAULT_NETWORK = "tron";
+const DEFAULT_ALLOWED_NETWORKS = ["tron", "bsc"];
 
 export class GmpayGatewayError extends Error {}
 
@@ -24,7 +29,7 @@ const gatewayOrderSchema = z.object({
   receive_address: z.string().min(1).max(128),
   token: z.string(),
   network: z.string(),
-  status: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  status: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   status_detail: z.enum(["pending", "confirming", "partially_paid", "paid", "overpaid", "expired", "cancelled", "failed", "refunded"]).optional(),
   expiration_time: z.number().int().positive(),
   payment_url: z.string().url(),
@@ -56,7 +61,16 @@ export function gmpayTestConfig(): GatewayConfig | null {
   if (!orderName.trim() || orderName.length > 100) {
     throw new Error("GMPAY_TEST_ORDER_NAME must be 1 to 100 characters");
   }
-  return { pid, secret, baseUrl, notifyUrl, orderName };
+  const network = (process.env.GMPAY_TEST_NETWORK ?? DEFAULT_NETWORK).trim().toLowerCase();
+  const allowedNetworks = (process.env.GMPAY_TEST_ALLOWED_NETWORKS ?? DEFAULT_ALLOWED_NETWORKS.join(","))
+    .split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
+  if (allowedNetworks.length === 0 || allowedNetworks.some((value) => !/^[a-z0-9-]{2,20}$/.test(value))) {
+    throw new Error("GMPAY_TEST_ALLOWED_NETWORKS must list network codes");
+  }
+  if (network && !allowedNetworks.includes(network)) {
+    throw new Error("GMPAY_TEST_NETWORK must be one of GMPAY_TEST_ALLOWED_NETWORKS");
+  }
+  return { pid, secret, baseUrl, notifyUrl, orderName, network, allowedNetworks };
 }
 
 function validateOrder(value: unknown, order: ExpectedOrder, config: GatewayConfig): GatewayOrder {
@@ -68,10 +82,13 @@ function validateOrder(value: unknown, order: ExpectedOrder, config: GatewayConf
   const parsed = result.data;
   const paymentUrl = new URL(parsed.payment_url);
   const assetAmount = gmpayDecimalUnits(parsed.actual_amount, 6);
+  const selectable = parsed.status === 4;
   if (parsed.order_id !== order.id || parsed.currency !== order.currency ||
       !sameGmpayAmount(parsed.amount, formatServicePrice(order.amountMinor), 2) ||
-      parsed.token !== "USDT" || parsed.network !== "tron" ||
-      assetAmount === null || assetAmount <= BigInt(0) ||
+      (selectable
+        ? parsed.token !== "" || parsed.network !== "" || parsed.receive_address !== ""
+        : parsed.token !== "USDT" || !config.allowedNetworks.includes(parsed.network)) ||
+      (selectable ? assetAmount !== null && assetAmount !== BigInt(0) : assetAmount === null || assetAmount <= BigInt(0)) ||
       paymentUrl.origin !== config.baseUrl || paymentUrl.username || paymentUrl.password ||
       !Number.isSafeInteger(parsed.expiration_time * 1000)) {
     throw new GmpayGatewayError("GMPay вернул неожиданные параметры счёта");
@@ -111,16 +128,18 @@ export async function queryGmpayOrder(config: GatewayConfig, order: ExpectedOrde
 }
 
 export async function createGmpayOrder(config: GatewayConfig, order: ExpectedOrder): Promise<GatewayOrder> {
-  const parameters = {
+  const parameters: Record<string, string> = {
     pid: config.pid,
     order_id: order.id,
     currency: order.currency,
     amount: formatServicePrice(order.amountMinor),
-    token: "USDT",
-    network: "tron",
     notify_url: config.notifyUrl,
     name: config.orderName,
   };
+  if (config.network) {
+    parameters.token = "USDT";
+    parameters.network = config.network;
+  }
   const response = await requestGateway(`${config.baseUrl}/payments/gmpay/v1/order/create-transaction`, {
     method: "POST",
     headers: { "content-type": "application/json" },

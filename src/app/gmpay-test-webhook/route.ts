@@ -73,8 +73,11 @@ export async function POST(request: Request) {
       return new Response("ambiguous order", { status: 500 });
     }
     const order = serviceOrder ?? topup;
-    if (!order || !sameGmpayAmount(payload.amount, formatServicePrice(order.amountMinor), 2) ||
-        payload.token !== "USDT") {
+    if (!order || !sameGmpayAmount(payload.amount, formatServicePrice(order.amountMinor), 2)) {
+      return new Response("order mismatch", { status: 400 });
+    }
+    // A selectable order reports an empty token until the payer picks a network.
+    if (payload.token !== "" && payload.token !== "USDT") {
       return new Response("order mismatch", { status: 400 });
     }
     const matchesSnapshot = (tradeId: string, actualAmount: string, address: string) =>

@@ -42,8 +42,8 @@ export async function createWalletTopup(userId: number, id: string, amountMinor:
 
 function sameSnapshot(order: WalletTopup, provider: GatewayOrder) {
   return (!order.tradeId || order.tradeId === provider.trade_id) &&
-    (!order.actualAmount || sameGmpayAmount(order.actualAmount, provider.actual_amount, 6)) &&
-    (!order.receiveAddress || order.receiveAddress === provider.receive_address) &&
+    (!order.actualAmount || !provider.actual_amount || sameGmpayAmount(order.actualAmount, provider.actual_amount, 6)) &&
+    (!order.receiveAddress || !provider.receive_address || order.receiveAddress === provider.receive_address) &&
     (!order.paymentUrl || order.paymentUrl === provider.payment_url);
 }
 
@@ -64,12 +64,13 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
     }
     const snapshot = {
       tradeId: provider.trade_id,
-      actualAmount: provider.actual_amount,
-      receiveAddress: provider.receive_address,
+      actualAmount: provider.actual_amount || null,
+      receiveAddress: provider.receive_address || null,
       paymentUrl: provider.payment_url,
       expiresAt: new Date(provider.expiration_time * 1000),
     };
-    if (provider.status === 1 && provider.status_detail !== "overpaid") {
+    // Status 4 means the payer has not chosen a network yet.
+    if ((provider.status === 1 || provider.status === 4) && provider.status_detail !== "overpaid") {
       return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "pending" } });
     }
     if (provider.status !== 2 || provider.status_detail !== "paid" ||

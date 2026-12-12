@@ -56,8 +56,8 @@ export async function reservePaidService(
 
 function sameSnapshot(order: PaidServiceOrder, provider: GatewayOrder): boolean {
   return (!order.tradeId || order.tradeId === provider.trade_id) &&
-    (!order.actualAmount || sameGmpayAmount(order.actualAmount, provider.actual_amount, 6)) &&
-    (!order.receiveAddress || order.receiveAddress === provider.receive_address) &&
+    (!order.actualAmount || !provider.actual_amount || sameGmpayAmount(order.actualAmount, provider.actual_amount, 6)) &&
+    (!order.receiveAddress || !provider.receive_address || order.receiveAddress === provider.receive_address) &&
     (!order.paymentUrl || order.paymentUrl === provider.payment_url);
 }
 
@@ -77,12 +77,13 @@ async function applyProviderState(orderId: string, provider: GatewayOrder): Prom
 
     const snapshot = {
       tradeId: provider.trade_id,
-      actualAmount: provider.actual_amount,
-      receiveAddress: provider.receive_address,
+      actualAmount: provider.actual_amount || null,
+      receiveAddress: provider.receive_address || null,
       paymentUrl: provider.payment_url,
       expiresAt: new Date(provider.expiration_time * 1000),
     };
-    if (provider.status === 1) {
+    // Status 4 means the payer has not chosen a network yet.
+    if (provider.status === 1 || provider.status === 4) {
       if (order.status === "closed") return order;
       return transaction.paidServiceOrder.update({
         where: { id: orderId }, data: { ...snapshot, status: "pending" },
