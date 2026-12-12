@@ -7,6 +7,7 @@ import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { BlogAdmin } from "@/components/BlogAdmin";
 import { SiteAnnouncementAdmin } from "@/components/SiteAnnouncementAdmin";
 import { TelegramPublishingAdmin } from "@/components/TelegramPublishingAdmin";
+import { PaidServiceSettingsAdmin } from "@/components/PaidServiceSettingsAdmin";
 import { TelegramListingControl } from "@/components/TelegramListingControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { ThumbIcon } from "@/components/ThumbIcon";
@@ -21,6 +22,7 @@ type Tab =
   | "users"
   | "blog"
   | "announcement"
+  | "paid-services"
   | "telegram";
 type AllListingsFilter = "all" | Listing["status"];
 type AdminUser = {
@@ -265,9 +267,15 @@ export default function AdminPage() {
   }
 
   async function deleteListing(id: number) {
-    if (!confirm("Удалить объявление?")) return;
-    await fetch(`/api/admin/listings/${id}`, { method: "DELETE" });
-    await reload();
+    if (!confirm("Удалить объявление? Оставшийся оплаченный срок размещения будет потерян.")) return;
+    try {
+      const response = await fetch(`/api/admin/listings/${id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось удалить объявление");
+      await reload();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Не удалось удалить объявление");
+    }
   }
 
   async function setPaidPlacement(id: number, isPaidPlacement: boolean) {
@@ -451,6 +459,7 @@ export default function AdminPage() {
             ["users", "Пользователи"],
             ["blog", "Блог"],
             ["announcement", "Уведомление"],
+            ["paid-services", "Цены услуг"],
             ["telegram", "Telegram"],
           ] as const
         ).map(([key, label]) => (
@@ -831,6 +840,7 @@ export default function AdminPage() {
 
       {tab === "blog" && <BlogAdmin categories={categories} />}
       {tab === "announcement" && <SiteAnnouncementAdmin />}
+      {tab === "paid-services" && <PaidServiceSettingsAdmin />}
       {tab === "telegram" && <TelegramPublishingAdmin />}
     </div>
   );

@@ -16,6 +16,7 @@ export async function cleanupExpiredUnverifiedAccounts(
       lt: new Date(now.getTime() - UNVERIFIED_ACCOUNT_RETENTION_MS),
     },
     listings: { none: {} },
+    wallet: { is: null },
     emailVerificationTokens: {
       none: { expiresAt: { gt: now } },
     },

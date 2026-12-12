@@ -31,17 +31,20 @@ type ListingWithContacts = {
   sortAt: Date;
   lastRefreshedAt: Date;
   contentUpdatedAt: Date | null;
+  paidPlacementUntil?: Date | null;
+  paidPlacementPausedAt?: Date | null;
 };
 type ListingContactKeys = Exclude<
   keyof ListingWithContacts,
-  "locations" | "sortAt" | "lastRefreshedAt" | "contentUpdatedAt"
+  "locations" | "sortAt" | "lastRefreshedAt" | "contentUpdatedAt" |
+  "paidPlacementUntil" | "paidPlacementPausedAt"
 >;
 
 export function serializeListing<T extends ListingWithContacts>(
   listing: T,
   includeContacts = false,
 ): Omit<T, keyof ListingWithContacts> &
-  { locations: string[] } &
+  { locations: string[]; paidPlacementUntil: string | null; paidPlacementPausedAt: string | null } &
   Pick<ListingWithContacts, ListingContactKeys> {
   const {
     locations,
@@ -52,6 +55,8 @@ export function serializeListing<T extends ListingWithContacts>(
     sortAt,
     lastRefreshedAt,
     contentUpdatedAt,
+    paidPlacementUntil,
+    paidPlacementPausedAt,
     ...publicListing
   } = listing;
   void sortAt;
@@ -61,6 +66,8 @@ export function serializeListing<T extends ListingWithContacts>(
   return {
     ...publicListing,
     locations: parseLocations(locations),
+    paidPlacementUntil: paidPlacementUntil?.toISOString() ?? null,
+    paidPlacementPausedAt: paidPlacementPausedAt?.toISOString() ?? null,
     contactTelegram: includeContacts ? contactTelegram : null,
     contactPhone: includeContacts ? contactPhone : null,
     contactEmail: includeContacts ? contactEmail : null,

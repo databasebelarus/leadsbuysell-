@@ -65,7 +65,7 @@ export function AdminListingControls({
   }
 
   function deleteListing() {
-    if (!confirm("Удалить объявление?")) return;
+    if (!confirm("Удалить объявление? Оставшийся оплаченный срок размещения будет потерян.")) return;
 
     void performAction(
       "delete",

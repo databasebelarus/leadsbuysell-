@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { badRequest, requireUser, unauthorized } from "@/lib/auth";
+import { GmpayGatewayError, gmpayTestConfig } from "@/lib/gmpay-test-gateway";
+import { PaidServiceError } from "@/lib/paid-service-orders";
+import { prisma } from "@/lib/prisma";
+import { createWalletTopup, reconcileWalletTopup } from "@/lib/test-wallet";
+
+const topupSchema = z.object({
+  id: z.string().uuid(),
+  amountMinor: z.number().int().positive().max(100_000_000),
+});
+
+export async function GET() {
+  const { user, error } = await requireUser();
+  if (error) return error;
+  if (!user) return unauthorized();
+  const [wallet, topups, transactions] = await Promise.all([
+    prisma.wallet.findUnique({ where: { userId: user.id }, select: { balanceMinor: true } }),
+    prisma.walletTopup.findMany({
+      where: { userId: user.id, status: { in: ["creating", "pending", "review"] } },
+      select: { id: true, amountMinor: true, status: true, paymentUrl: true, createdAt: true },
+      orderBy: { createdAt: "desc" }, take: 100,
+    }),
+    prisma.walletTransaction.findMany({
+      where: { userId: user.id },
+      select: { id: true, kind: true, amountMinor: true, balanceAfterMinor: true, listingId: true, createdAt: true },
+      orderBy: { createdAt: "desc" }, take: 100,
+    }),
+  ]);
+  return NextResponse.json({ enabled: Boolean(gmpayTestConfig()), balanceMinor: wallet?.balanceMinor ?? 0, topups, transactions },
+    { headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function POST(request: Request) {
+  const { user, error } = await requireUser();
+  if (error) return error;
+  if (!user) return unauthorized();
+  const parsed = topupSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return badRequest("Укажите сумму пополнения в USD с точностью до цента");
+  try {
+    const order = await createWalletTopup(user.id, parsed.data.id, parsed.data.amountMinor);
+    const result = await reconcileWalletTopup(order.id);
+    return NextResponse.json({ id: result.id, status: result.status, paymentUrl: result.paymentUrl });
+  } catch (error) {
+    if (error instanceof PaidServiceError) return NextResponse.json({ error: error.message }, { status: error.status });
+    if (error instanceof GmpayGatewayError) {
+      return NextResponse.json({ error: `${error.message}. Проверьте незавершённые пополнения.` }, { status: 503 });
+    }
+    console.error("Test wallet top-up failed", error);
+    return NextResponse.json({ error: "Не удалось получить счёт. Проверьте незавершённые пополнения." }, { status: 503 });
+  }
+}

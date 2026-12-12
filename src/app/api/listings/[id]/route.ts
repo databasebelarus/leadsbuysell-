@@ -4,6 +4,8 @@ import { getSession, requireUser, badRequest, forbidden } from "@/lib/auth";
 import { listingPauseSchema, listingSchema } from "@/lib/validations";
 import { listingPublicInclude, serializeListing } from "@/lib/listings";
 import { notifyListingIndexNow } from "@/lib/indexnow";
+import { lockListing } from "@/lib/paid-service-locking";
+import { transitionPlacementPeriod } from "@/lib/paid-placement";
 
 export async function GET(
   _request: Request,
@@ -59,39 +61,32 @@ export async function PATCH(
     return badRequest("Ошибка валидации", parsed.error.flatten());
   }
 
-  const existing = await prisma.listing.findUnique({
-    where: { id: listingId },
-    select: {
-      id: true,
-      userId: true,
-      status: true,
-      isPaused: true,
-      category: { select: { slug: true } },
-    },
+  const result = await prisma.$transaction(async (transaction) => {
+    await lockListing(transaction, listingId);
+    const existing = await transaction.listing.findUnique({
+      where: { id: listingId },
+      include: { category: { select: { slug: true } } },
+    });
+    if (!existing) return { error: NextResponse.json({ error: "Не найдено" }, { status: 404 }) };
+    if (existing.userId !== user!.id) {
+      return { error: forbidden("Можно менять публикацию только своего объявления") };
+    }
+    if (existing.status !== "approved") {
+      return { error: badRequest("Временно снять или возобновить можно только опубликованное объявление") };
+    }
+    await transaction.listing.update({
+      where: { id: listingId },
+      data: {
+        isPaused: parsed.data.isPaused,
+        ...transitionPlacementPeriod(existing, !parsed.data.isPaused, new Date()),
+      },
+    });
+    return { existing };
   });
-  if (!existing) {
-    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
-  }
-  if (existing.userId !== user!.id) {
-    return forbidden("Можно менять публикацию только своего объявления");
-  }
-  if (existing.status !== "approved") {
-    return badRequest("Временно снять или возобновить можно только опубликованное объявление");
-  }
+  if ("error" in result) return result.error;
 
-  const updated = await prisma.listing.updateMany({
-    where: { id: listingId, userId: user!.id, status: "approved" },
-    data: { isPaused: parsed.data.isPaused },
-  });
-  if (updated.count === 0) {
-    return NextResponse.json(
-      { error: "Статус объявления изменился. Обновите страницу." },
-      { status: 409 },
-    );
-  }
-
-  if (existing.isPaused !== parsed.data.isPaused) {
-    await notifyListingIndexNow(listingId, [existing.category.slug]);
+  if (result.existing.isPaused !== parsed.data.isPaused) {
+    await notifyListingIndexNow(listingId, [result.existing.category.slug]);
   }
 
   return NextResponse.json({ isPaused: parsed.data.isPaused });
@@ -106,17 +101,6 @@ export async function PUT(
 
   const { id } = await params;
   const listingId = Number(id);
-  const existing = await prisma.listing.findUnique({
-    where: { id: listingId },
-    include: { category: { select: { slug: true } } },
-  });
-  if (!existing) {
-    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
-  }
-  if (existing.userId !== user!.id && user!.role !== "admin") {
-    return forbidden();
-  }
-
   const body = await request.json().catch(() => null);
   const parsed = listingSchema.safeParse(body);
   if (!parsed.success) {
@@ -124,28 +108,40 @@ export async function PUT(
   }
 
   const data = parsed.data;
-  const listing = await prisma.listing.update({
-    where: { id: listingId },
-    data: {
-      contentUpdatedAt: new Date(),
-      ...(existing.userId === user!.id
-        ? { lastRefreshedAt: new Date() }
-        : {}),
-      categoryId: data.categoryId,
-      type: data.type,
-      title: data.title,
-      description: data.description,
-      locations: data.locations,
-      contactTelegram: data.contactTelegram || null,
-      contactPhone: data.contactPhone || null,
-      contactEmail: data.contactEmail || null,
-      contactMax: data.contactMax || null,
-      status: "pending",
-      isPaused: false,
-      rejectionReason: null,
-    },
-    include: listingPublicInclude,
+  const result = await prisma.$transaction(async (transaction) => {
+    await lockListing(transaction, listingId);
+    const existing = await transaction.listing.findUnique({
+      where: { id: listingId },
+      include: { category: { select: { slug: true } } },
+    });
+    if (!existing) return { error: NextResponse.json({ error: "Не найдено" }, { status: 404 }) };
+    if (existing.userId !== user!.id && user!.role !== "admin") return { error: forbidden() };
+    const now = new Date();
+    const listing = await transaction.listing.update({
+      where: { id: listingId },
+      data: {
+        contentUpdatedAt: now,
+        ...(existing.userId === user!.id ? { lastRefreshedAt: now } : {}),
+        categoryId: data.categoryId,
+        type: data.type,
+        title: data.title,
+        description: data.description,
+        locations: data.locations,
+        contactTelegram: data.contactTelegram || null,
+        contactPhone: data.contactPhone || null,
+        contactEmail: data.contactEmail || null,
+        contactMax: data.contactMax || null,
+        status: "pending",
+        isPaused: false,
+        rejectionReason: null,
+        ...transitionPlacementPeriod(existing, false, now),
+      },
+      include: listingPublicInclude,
+    });
+    return { existing, listing };
   });
+  if ("error" in result) return result.error;
+  const { existing, listing } = result;
 
   if (existing.status === "approved" && !existing.isPaused) {
     await notifyListingIndexNow(listingId, [
@@ -166,18 +162,24 @@ export async function DELETE(
 
   const { id } = await params;
   const listingId = Number(id);
-  const existing = await prisma.listing.findUnique({
-    where: { id: listingId },
-    include: { category: { select: { slug: true } } },
+  if (!Number.isInteger(listingId) || listingId <= 0) return badRequest("Некорректный id");
+  const result = await prisma.$transaction(async (transaction) => {
+    await lockListing(transaction, listingId);
+    const existing = await transaction.listing.findUnique({
+      where: { id: listingId },
+      include: { category: { select: { slug: true } } },
+    });
+    if (!existing) return { error: NextResponse.json({ error: "Не найдено" }, { status: 404 }) };
+    if (existing.userId !== user!.id && user!.role !== "admin") return { error: forbidden() };
+    const pending = await transaction.paidServiceReservation.count({ where: { listingId } });
+    if (pending) {
+      return { error: NextResponse.json({ error: "Удаление недоступно, пока есть незавершённый платёж" }, { status: 409 }) };
+    }
+    await transaction.listing.delete({ where: { id: listingId } });
+    return { existing };
   });
-  if (!existing) {
-    return NextResponse.json({ error: "Не найдено" }, { status: 404 });
-  }
-  if (existing.userId !== user!.id && user!.role !== "admin") {
-    return forbidden();
-  }
-
-  await prisma.listing.delete({ where: { id: listingId } });
+  if ("error" in result) return result.error;
+  const { existing } = result;
   if (existing.status === "approved" && !existing.isPaused) {
     await notifyListingIndexNow(listingId, [existing.category.slug]);
   }

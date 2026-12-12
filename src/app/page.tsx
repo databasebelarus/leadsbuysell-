@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { ListingFeed } from "@/components/ListingFeed";
 import { ListingCard } from "@/components/ListingCard";
 import { getSession } from "@/lib/auth";
-import { queryListings } from "@/lib/listings";
+import { listingActivityOrder, listingPublicInclude, queryListings, serializeListing } from "@/lib/listings";
 import { prisma } from "@/lib/prisma";
 
 const homeDescription =
@@ -45,11 +45,16 @@ export default async function HomePage() {
           },
         },
       }),
-      queryListings({
-        status: "approved",
-        isPaused: false,
-        isPaidPlacement: true,
-        limit: 6,
+      prisma.listing.findMany({
+        where: {
+          ...activeListingWhere,
+          OR: [
+            { isPaidPlacement: true },
+            { paidPlacementUntil: { gt: new Date() }, paidPlacementPausedAt: null },
+          ],
+        },
+        include: listingPublicInclude,
+        orderBy: listingActivityOrder,
       }),
       queryListings({
         status: "approved",
@@ -66,12 +71,15 @@ export default async function HomePage() {
   const categoriesWithListings = categories.filter(
     (category) => category._count.listings > 0,
   );
-  const paidListings = paidPlacementResult.items.map((listing) => ({
+  const paidListings = paidPlacementResult.map((rawListing) => {
+    const listing = serializeListing(rawListing);
+    return {
     ...listing,
     createdAt: listing.createdAt.toISOString(),
     updatedAt: listing.updatedAt.toISOString(),
     bumpedAt: listing.bumpedAt?.toISOString() ?? null,
-  }));
+    };
+  });
   const initialListings = initialResult.items.map((listing) => ({
     ...listing,
     createdAt: listing.createdAt.toISOString(),

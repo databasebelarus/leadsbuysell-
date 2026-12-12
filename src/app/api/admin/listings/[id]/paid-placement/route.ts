@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { badRequest, requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { lockListing } from "@/lib/paid-service-locking";
+import { hasPlacementTime } from "@/lib/paid-placement";
 
 export async function PATCH(
   request: Request,
@@ -20,30 +22,23 @@ export async function PATCH(
     return badRequest("Укажите состояние рекламного размещения");
   }
 
-  const listing = await prisma.listing.findUnique({
-    where: { id: listingId },
-    select: { id: true, status: true },
+  const response = await prisma.$transaction(async (transaction) => {
+    await lockListing(transaction, listingId);
+    const listing = await transaction.listing.findUnique({ where: { id: listingId } });
+    if (!listing) return NextResponse.json({ error: "Объявление не найдено" }, { status: 404 });
+    if (listing.status !== "approved") {
+      return NextResponse.json({ error: "В рекламный блок можно разместить только одобренное объявление" }, { status: 409 });
+    }
+    const pending = await transaction.paidServiceReservation.findUnique({
+      where: { listingId_service: { listingId, service: "placement" } },
+    });
+    if (pending || hasPlacementTime(listing, new Date())) {
+      return NextResponse.json({ error: "Для объявления есть оплаченный срок или незавершённый счёт" }, { status: 409 });
+    }
+    await transaction.listing.update({ where: { id: listingId }, data: { isPaidPlacement: body.isPaidPlacement } });
+    return null;
   });
-  if (!listing) {
-    return NextResponse.json({ error: "Объявление не найдено" }, { status: 404 });
-  }
-  if (listing.status !== "approved") {
-    return NextResponse.json(
-      { error: "В рекламный блок можно разместить только одобренное объявление" },
-      { status: 409 },
-    );
-  }
-
-  const updated = await prisma.listing.updateMany({
-    where: { id: listingId, status: "approved" },
-    data: { isPaidPlacement: body.isPaidPlacement },
-  });
-  if (updated.count !== 1) {
-    return NextResponse.json(
-      { error: "Статус объявления изменился. Обновите страницу и попробуйте снова." },
-      { status: 409 },
-    );
-  }
+  if (response) return response;
 
   return NextResponse.json({ isPaidPlacement: body.isPaidPlacement });
 }

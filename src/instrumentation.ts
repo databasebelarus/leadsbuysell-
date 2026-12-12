@@ -4,10 +4,34 @@ const globalForCleanup = globalThis as typeof globalThis & {
   unverifiedAccountCleanupTimer?: ReturnType<typeof setInterval>;
   expiredListingCleanupTimer?: ReturnType<typeof setInterval>;
   telegramListingTimer?: ReturnType<typeof setInterval>;
+  paidServiceTimer?: ReturnType<typeof setInterval>;
 };
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+
+  if (!globalForCleanup.paidServiceTimer && process.env.GMPAY_TEST_ENABLED === "true" &&
+      process.env.NEXT_PHASE !== "phase-production-build") {
+    const { processPaidServiceOrders } = await import("@/lib/paid-service-orders");
+    const { processWalletTopups } = await import("@/lib/test-wallet");
+    let running = false;
+    const run = () => {
+      if (running) return;
+      running = true;
+      void Promise.allSettled([processPaidServiceOrders(), processWalletTopups()])
+        .then((results) => {
+          for (const result of results) {
+            if (result.status === "rejected") console.error("Payment reconciliation failed", result.reason);
+          }
+        })
+        .catch((error: unknown) => console.error("Paid service reconciliation failed", error))
+        .finally(() => { running = false; });
+    };
+    run();
+    const timer = setInterval(run, 30_000);
+    timer.unref();
+    globalForCleanup.paidServiceTimer = timer;
+  }
 
   if (!globalForCleanup.unverifiedAccountCleanupTimer) {
     const { cleanupExpiredUnverifiedAccounts } = await import(

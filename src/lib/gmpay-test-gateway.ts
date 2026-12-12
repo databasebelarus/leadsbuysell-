@@ -1,0 +1,122 @@
+import { z } from "zod";
+import { formatServicePrice } from "@/lib/paid-service-pricing";
+import { gmpayDecimalUnits, sameGmpayAmount, signGmpay } from "@/lib/gmpay-signature";
+
+type GatewayConfig = {
+  pid: string;
+  secret: string;
+  baseUrl: string;
+  notifyUrl: string;
+};
+
+export class GmpayGatewayError extends Error {}
+
+const gatewayOrderSchema = z.object({
+  trade_id: z.string().regex(/^\d{20}$/),
+  order_id: z.string().min(1).max(128),
+  amount: z.string(),
+  currency: z.string(),
+  actual_amount: z.string(),
+  receive_address: z.string().min(1).max(128),
+  token: z.string(),
+  network: z.string(),
+  status: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  status_detail: z.enum(["pending", "confirming", "partially_paid", "paid", "overpaid", "expired", "cancelled", "failed", "refunded"]).optional(),
+  expiration_time: z.number().int().positive(),
+  payment_url: z.string().url(),
+});
+
+export type GatewayOrder = z.infer<typeof gatewayOrderSchema>;
+type ExpectedOrder = { id: string; currency: string; amountMinor: number };
+
+export function gmpayTestConfig(): GatewayConfig | null {
+  if (process.env.GMPAY_TEST_ENABLED !== "true") return null;
+  const { GMPAY_TEST_PID: pid, GMPAY_TEST_SECRET: secret } = process.env;
+  if (!pid || !/^\d{1,128}$/.test(pid) || !secret) {
+    throw new Error("GMPay test credentials are not configured");
+  }
+  return {
+    pid,
+    secret,
+    baseUrl: "https://pay-test.leadsbuysell.ru",
+    notifyUrl: "https://pay-test.leadsbuysell.ru/gmpay-test-webhook",
+  };
+}
+
+function validateOrder(value: unknown, order: ExpectedOrder, config: GatewayConfig): GatewayOrder {
+  const result = gatewayOrderSchema.safeParse(value);
+  if (!result.success) {
+    const fields = [...new Set(result.error.issues.map((issue) => issue.path.join(".")))].join(", ");
+    throw new GmpayGatewayError(`GMPay вернул некорректные поля счёта: ${fields}`);
+  }
+  const parsed = result.data;
+  const paymentUrl = new URL(parsed.payment_url);
+  const assetAmount = gmpayDecimalUnits(parsed.actual_amount, 6);
+  if (parsed.order_id !== order.id || parsed.currency !== order.currency ||
+      !sameGmpayAmount(parsed.amount, formatServicePrice(order.amountMinor), 2) ||
+      parsed.token !== "USDT" || parsed.network !== "tron" ||
+      assetAmount === null || assetAmount <= BigInt(0) ||
+      paymentUrl.origin !== config.baseUrl || paymentUrl.username || paymentUrl.password ||
+      !Number.isSafeInteger(parsed.expiration_time * 1000)) {
+    throw new GmpayGatewayError("GMPay вернул неожиданные параметры счёта");
+  }
+  return parsed;
+}
+
+async function requestGateway(url: string, init?: RequestInit) {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (error) {
+    console.error("GMPay test connection failed:", error instanceof Error ? error.name : "unknown error");
+    throw new GmpayGatewayError("Не удалось соединиться с тестовым GMPay");
+  }
+  const body: unknown = await response.json().catch(() => null);
+  const envelopeResult = z.object({ status_code: z.number(), data: z.unknown().nullable() }).safeParse(body);
+  if (!envelopeResult.success) throw new GmpayGatewayError("GMPay вернул некорректный ответ");
+  const envelope = envelopeResult.data;
+  return { ok: response.ok, httpStatus: response.status, ...envelope };
+}
+
+export async function queryGmpayOrder(config: GatewayConfig, order: ExpectedOrder): Promise<GatewayOrder | null> {
+  const parameters = { pid: config.pid, order_id: order.id };
+  const query = new URLSearchParams({ ...parameters, signature: signGmpay(parameters, config.secret) });
+  const response = await requestGateway(`${config.baseUrl}/payments/gmpay/v1/order/query?${query}`);
+  if (response.httpStatus === 404 && response.status_code === 10001) return null;
+  if (!response.ok || response.status_code !== 200 || !response.data) {
+    throw new GmpayGatewayError(`Запрос GMPay отклонён: HTTP ${response.httpStatus}, код ${response.status_code}`);
+  }
+  return validateOrder(response.data, order, config);
+}
+
+export async function createGmpayOrder(config: GatewayConfig, order: ExpectedOrder): Promise<GatewayOrder> {
+  const parameters = {
+    pid: config.pid,
+    order_id: order.id,
+    currency: order.currency,
+    amount: formatServicePrice(order.amountMinor),
+    token: "USDT",
+    network: "tron",
+    notify_url: config.notifyUrl,
+    name: "Test service - Nile only",
+  };
+  const response = await requestGateway(`${config.baseUrl}/payments/gmpay/v1/order/create-transaction`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...parameters, signature: signGmpay(parameters, config.secret) }),
+  });
+  if (response.status_code === 10002) {
+    const existing = await queryGmpayOrder(config, order);
+    if (!existing) throw new Error("GMPay reported a duplicate order but it was not found");
+    return existing;
+  }
+  if (!response.ok || response.status_code !== 200 || !response.data) {
+    throw new GmpayGatewayError(`Создание счёта отклонено: HTTP ${response.httpStatus}, код ${response.status_code}`);
+  }
+  return validateOrder(response.data, order, config);
+}

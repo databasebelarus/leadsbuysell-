@@ -1,0 +1,107 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { formatDateTime } from "@/lib/format";
+import { formatServicePrice, parseServicePrice } from "@/lib/paid-service-pricing";
+
+type WalletData = {
+  enabled: boolean;
+  balanceMinor: number;
+  topups: { id: string; amountMinor: number; status: "creating" | "pending" | "review"; paymentUrl: string | null }[];
+  transactions: { id: string; kind: "topup" | "placement" | "bump"; amountMinor: number; balanceAfterMinor: number; listingId: number | null; createdAt: string }[];
+};
+
+export function WalletControl({ refresh }: { refresh: number | null }) {
+  const [wallet, setWallet] = useState<WalletData | null>(null);
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch("/api/wallet", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось загрузить кошелёк");
+      setWallet(data);
+      setError("");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Не удалось загрузить кошелёк");
+    }
+  }, []);
+
+  useEffect(() => { void Promise.resolve().then(load); }, [load, refresh]);
+
+  async function createTopup(minor: number, existingId?: string) {
+    const key = `test-wallet-topup-${minor}`;
+    setBusy(true);
+    setError("");
+    try {
+      const id = existingId ?? sessionStorage.getItem(key) ?? crypto.randomUUID();
+      if (!existingId) sessionStorage.setItem(key, id);
+      const response = await fetch("/api/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, amountMinor: minor }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (!existingId && response.status < 500) sessionStorage.removeItem(key);
+        throw new Error(data.error || "Не удалось создать счёт");
+      }
+      if (sessionStorage.getItem(key) === id) sessionStorage.removeItem(key);
+      setAmount("");
+      await load();
+    } catch (error) {
+      await load();
+      setError(error instanceof Error ? error.message : "Не удалось создать счёт");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit() {
+    const minor = parseServicePrice(amount.trim());
+    if (minor == null) {
+      setError("Введите сумму от 0.01 до 1000000.00 USD с точностью до цента");
+      return;
+    }
+    void createTopup(minor);
+  }
+
+  if (!wallet && !error) return null;
+  if (wallet && !wallet.enabled) return null;
+  return (
+    <section id="wallet" className="card-surface scroll-mt-24 space-y-3 p-5">
+      <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">Тестовый кошелёк</h2>
+      {wallet && <>
+        <p>Баланс: <strong>{formatServicePrice(wallet.balanceMinor)} USD</strong></p>
+        <p className="text-sm text-[var(--muted)]">Только тестовые USDT в сети Nile. Не отправляйте реальные средства. Автоматического вывода и возврата нет; спорные платежи проверяет администратор.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="field">
+            <span>Сумма пополнения в USD</span>
+            <input type="text" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} placeholder="10.00" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
+          </label>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? "Подождите…" : "Пополнить"}</button>
+        </div>
+        {wallet.topups.map((order) => (
+          <div key={order.id} className="text-sm">
+            Пополнение {formatServicePrice(order.amountMinor)} USD:{" "}
+            {order.status === "review" ? "требует проверки администратором" :
+              order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть тестовый счёт</a> : "счёт подготавливается"}
+            {order.status === "creating" && <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy} onClick={() => void createTopup(order.amountMinor, order.id)}>Повторить запрос</button>}
+          </div>
+        ))}
+        {wallet.transactions.length > 0 && <details>
+          <summary className="cursor-pointer">История операций (последние 100)</summary>
+          <ul className="mt-2 space-y-1 text-sm">
+            {wallet.transactions.map((item) => <li key={item.id}>
+              {formatDateTime(item.createdAt)} · {item.kind === "topup" ? "Пополнение" : item.kind === "placement" ? "Размещение" : "Платный UP"}
+              {item.listingId !== null && ` #${item.listingId}`} · {item.amountMinor > 0 ? "+" : "−"}{formatServicePrice(Math.abs(item.amountMinor))} USD · баланс {formatServicePrice(item.balanceAfterMinor)} USD
+            </li>)}
+          </ul>
+        </details>}
+      </>}
+      {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+    </section>
+  );
+}

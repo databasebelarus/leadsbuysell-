@@ -37,6 +37,25 @@ enum TelegramPostStatus {
   uncertain
 }
 
+enum PaidService {
+  placement
+  bump
+}
+
+enum PaidServiceOrderStatus {
+  creating
+  pending
+  paid
+  closed
+  review
+}
+
+enum WalletTransactionKind {
+  topup
+  placement
+  bump
+}
+
 model User {
   id                      Int                      @id @default(autoincrement())
   email                   String                   @unique @db.VarChar(255)
@@ -57,9 +76,57 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   votesGiven              SellerVote[]             @relation("VotesGiven")
   votesReceived           SellerVote[]             @relation("VotesReceived")
+  wallet                  Wallet?
 
   @@index([emailVerifiedAt, createdAt], map: "users_email_verified_at_created_at_idx")
   @@map("users")
+}
+
+model Wallet {
+  userId       Int                 @id @map("user_id")
+  balanceMinor Int                 @default(0) @map("balance_minor")
+  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  topups       WalletTopup[]
+  transactions WalletTransaction[]
+
+  @@map("wallets")
+}
+
+model WalletTopup {
+  id             String                 @id @db.VarChar(36)
+  userId         Int                    @map("user_id")
+  status         PaidServiceOrderStatus @default(creating)
+  amountMinor    Int                    @map("amount_minor")
+  tradeId        String?                @unique(map: "wallet_topups_trade_id_key") @map("trade_id") @db.VarChar(128)
+  actualAmount   String?                @map("actual_amount") @db.VarChar(40)
+  receiveAddress String?                @map("receive_address") @db.VarChar(128)
+  paymentUrl     String?                @map("payment_url") @db.VarChar(500)
+  expiresAt      DateTime?              @map("expires_at") @db.DateTime(3)
+  paidAt         DateTime?              @map("paid_at") @db.DateTime(3)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  wallet         Wallet                 @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  transaction    WalletTransaction?
+
+  @@index([userId, createdAt], map: "wallet_topups_user_id_created_at_idx")
+  @@index([status, updatedAt], map: "wallet_topups_status_updated_at_idx")
+  @@map("wallet_topups")
+}
+
+model WalletTransaction {
+  id                String                @id @db.VarChar(36)
+  userId            Int                   @map("user_id")
+  kind              WalletTransactionKind
+  amountMinor       Int                   @map("amount_minor")
+  balanceAfterMinor Int                   @map("balance_after_minor")
+  listingId         Int?                  @map("listing_id")
+  topupId           String?               @unique(map: "wallet_transactions_topup_id_key") @map("topup_id") @db.VarChar(36)
+  createdAt         DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  wallet            Wallet                @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  topup             WalletTopup?          @relation(fields: [topupId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt], map: "wallet_transactions_user_id_created_at_idx")
+  @@map("wallet_transactions")
 }
 
 model SellerVote {
@@ -111,6 +178,8 @@ model Listing {
   status          ModerationStatus @default(pending)
   isPaused        Boolean          @default(false) @map("is_paused")
   isPaidPlacement Boolean          @default(false) @map("is_paid_placement")
+  paidPlacementUntil DateTime?     @map("paid_placement_until") @db.DateTime(3)
+  paidPlacementPausedAt DateTime?  @map("paid_placement_paused_at") @db.DateTime(3)
   viewCount       Int              @default(0) @map("view_count")
   rejectionReason String?          @map("rejection_reason") @db.VarChar(255)
   bumpedAt        DateTime?        @map("bumped_at") @db.DateTime(3)
@@ -122,6 +191,7 @@ model Listing {
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   category        Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   telegramPost    TelegramListingPost?
+  paidServiceReservations PaidServiceReservation[]
 
   @@index([status, createdAt, id])
   @@index([status, isPaidPlacement, createdAt])
@@ -132,6 +202,51 @@ model Listing {
   @@index([categoryId])
   @@index([userId])
   @@map("listings")
+}
+
+model PaidServiceSettings {
+  id                  Int      @id
+  currency            String   @default("USD") @db.VarChar(3)
+  placementPriceMinor Int?     @map("placement_price_minor")
+  bumpPriceMinor      Int?     @map("bump_price_minor")
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("paid_service_settings")
+}
+
+model PaidServiceOrder {
+  id             String                 @id @db.VarChar(36)
+  userId         Int                    @map("user_id")
+  listingId      Int                    @map("listing_id")
+  service        PaidService
+  status         PaidServiceOrderStatus @default(creating)
+  currency       String                 @db.VarChar(3)
+  amountMinor    Int                    @map("amount_minor")
+  tradeId        String?                @unique(map: "paid_service_orders_trade_id_key") @map("trade_id") @db.VarChar(128)
+  actualAmount   String?                @map("actual_amount") @db.VarChar(40)
+  receiveAddress String?                @map("receive_address") @db.VarChar(128)
+  paymentUrl     String?                @map("payment_url") @db.VarChar(500)
+  expiresAt      DateTime?              @map("expires_at") @db.DateTime(3)
+  paidAt         DateTime?              @map("paid_at") @db.DateTime(3)
+  fulfilledAt    DateTime?              @map("fulfilled_at") @db.DateTime(3)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  reservation    PaidServiceReservation?
+
+  @@index([userId, createdAt], map: "paid_service_orders_user_id_created_at_idx")
+  @@index([status, updatedAt], map: "paid_service_orders_status_updated_at_idx")
+  @@map("paid_service_orders")
+}
+
+model PaidServiceReservation {
+  listingId Int              @map("listing_id")
+  service   PaidService
+  orderId   String           @unique(map: "paid_service_reservations_order_id_key") @map("order_id") @db.VarChar(36)
+  listing   Listing          @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  order     PaidServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@id([listingId, service])
+  @@map("paid_service_reservations")
 }
 
 model TelegramListingPost {

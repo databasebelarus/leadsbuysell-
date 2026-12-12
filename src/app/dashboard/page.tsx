@@ -7,6 +7,8 @@ import { AdminListingControls } from "@/components/AdminListingControls";
 import { ListingCard } from "@/components/ListingCard";
 import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { ListingPauseControl } from "@/components/ListingPauseControl";
+import { PaidServiceControl, type PaidServiceOffer } from "@/components/PaidServiceControl";
+import { WalletControl } from "@/components/WalletControl";
 import { ListingForm } from "@/components/ListingForm";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { fetchSessionUser } from "@/lib/client-session";
@@ -26,8 +28,12 @@ export default function DashboardPage() {
   const [similar, setSimilar] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [listingNotice, setListingNotice] = useState("");
+  const [paidOffer, setPaidOffer] = useState<PaidServiceOffer | null>(null);
+  const [paidOfferError, setPaidOfferError] = useState("");
+  const [now, setNow] = useState<number | null>(null);
 
   const reload = useCallback(async () => {
+    setNow(Date.now());
     const me = await fetchSessionUser();
     if (!me) {
       router.replace("/login");
@@ -42,6 +48,16 @@ export default function DashboardPage() {
 
     setCategories(cats.categories ?? []);
     setListings(mine.items ?? []);
+    try {
+      const response = await fetch("/api/paid-services", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось загрузить платные услуги");
+      setPaidOffer(data);
+      setPaidOfferError("");
+    } catch (error) {
+      setPaidOffer(null);
+      setPaidOfferError(error instanceof Error ? error.message : "Не удалось загрузить платные услуги");
+    }
 
     const firstSell = (mine.items as Listing[] | undefined)?.find(
       (l) => l.type === "sell",
@@ -60,6 +76,11 @@ export default function DashboardPage() {
   useEffect(() => {
     void Promise.resolve().then(reload);
   }, [reload]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (editing && isListingFormOpen) {
@@ -100,9 +121,15 @@ export default function DashboardPage() {
   );
 
   async function removeListing(id: number) {
-    if (!confirm("Удалить объявление?")) return;
-    await fetch(`/api/listings/${id}`, { method: "DELETE" });
-    await reload();
+    if (!confirm("Удалить объявление? Оставшийся оплаченный срок размещения будет потерян.")) return;
+    try {
+      const response = await fetch(`/api/listings/${id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось удалить объявление");
+      await reload();
+    } catch (error) {
+      setListingNotice(error instanceof Error ? error.message : "Не удалось удалить объявление");
+    }
   }
 
   function renderListing(listing: Listing) {
@@ -180,6 +207,19 @@ export default function DashboardPage() {
           <ListingPauseControl
             listingId={listing.id}
             isPaused={listing.isPaused}
+            onChanged={() => void reload()}
+          />
+        )}
+        {paidOffer && (
+          <PaidServiceControl
+            listingId={listing.id}
+            active={listing.status === "approved" && !listing.isPaused}
+            placementActive={Boolean(listing.isPaidPlacement || (
+              listing.paidPlacementUntil &&
+              new Date(listing.paidPlacementUntil).getTime() >
+                (listing.paidPlacementPausedAt ? new Date(listing.paidPlacementPausedAt).getTime() : (now ?? 0))
+            ))}
+            offer={paidOffer}
             onChanged={() => void reload()}
           />
         )}
@@ -266,6 +306,9 @@ export default function DashboardPage() {
           {listingNotice}
         </p>
       )}
+      {paidOfferError && <p role="alert" className="text-sm text-[var(--danger)]">{paidOfferError}</p>}
+
+      <WalletControl refresh={now} />
 
       <section id="my-listings" className="space-y-3">
         <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">
