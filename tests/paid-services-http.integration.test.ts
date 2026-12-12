@@ -38,17 +38,39 @@ test("paid service settings and listing transitions enforce authorization", {
     assert.equal((await request("/api/admin/paid-services", user)).status, 403);
     assert.equal((await request("/api/admin/paid-services", admin)).status, 200);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "USDT", placementPrice: "1.00", bumpPrice: "0.5",
+      currency: "USDT", placementPrice: "1.00", bumpPrice: "0.5", placementSlots: "6",
     })).status, 400);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "EUR", placementPrice: "2.50", bumpPrice: "0.50",
+      currency: "EUR", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "6",
     })).status, 400);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50",
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "0",
+    })).status, 400);
+    assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "101",
+    })).status, 400);
+    assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "6",
     })).status, 200);
     const saved = await (await request("/api/admin/paid-services", admin)).json();
     assert.equal(saved.currency, "USD");
     assert.equal(saved.placementPrice, "2.50");
+    assert.equal(saved.placementSlots, "6");
+    const expectedSlots = await prisma.listing.count({
+      where: {
+        OR: [
+          { isPaidPlacement: true },
+          { paidPlacementUntil: { gt: new Date() }, paidPlacementPausedAt: null },
+          { paidPlacementUntil: { not: null }, paidPlacementPausedAt: { not: null } },
+          { paidServiceReservations: { some: { service: "placement" } } },
+        ],
+      },
+    });
+    assert.equal(saved.usedSlots, expectedSlots);
+    assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "",
+    })).status, 200);
+    assert.equal((await (await request("/api/admin/paid-services", admin)).json()).placementSlots, "");
     assert.equal((await request("/api/wallet")).status, 401);
     assert.equal((await request("/api/wallet", user)).status, 200);
     assert.equal((await request("/api/wallet", user, "POST", { id: randomUUID(), amountMinor: 0 })).status, 400);

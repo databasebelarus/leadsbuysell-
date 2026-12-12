@@ -9,6 +9,7 @@ export type PaidServiceOffer = {
   currency: PaidServiceCurrency;
   placementPriceMinor: number | null;
   bumpPriceMinor: number | null;
+  placementSlotsLeft: number | null;
   orders: {
     id: string;
     listingId: number;
@@ -75,9 +76,12 @@ export function PaidServiceControl({
       <p className="text-xs text-[var(--muted)]">Оплата с кошелька в USD. <a href="#wallet" className="underline">Пополнить кошелёк</a></p>
       {offer.currency !== "USD" && <p className="text-sm">Платные услуги временно недоступны: цены должны быть установлены в USD.</p>}
       {placementActive && <p className="text-sm">Рекламное размещение активно или приостановлено.</p>}
+      {!placementActive && offer.placementSlotsLeft === 0 && (
+        <p className="text-sm">Свободных мест в рекламном блоке нет. Попробуйте позже.</p>
+      )}
       {orders.map((order) => (
         <div key={order.id} className="space-y-1 text-sm">
-          {order.service === "placement" ? "Размещение" : "Платный UP"}:{" "}
+          {order.service === "placement" ? "Рекламный блок" : "Платный UP"}:{" "}
           {order.status === "review" ? "платёж требует проверки администратором" :
             order.status === "paid" ? "оплачен, ожидает публикации" :
             order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть счёт</a> : "счёт подготавливается"}
@@ -90,7 +94,7 @@ export function PaidServiceControl({
         </div>
       ))}
       {active && offer.currency === "USD" && <div className="flex flex-wrap gap-2">
-        {offer.placementPriceMinor !== null && !placementActive && !orders.some((order) => order.service === "placement") && (
+        {offer.placementPriceMinor !== null && !placementActive && offer.placementSlotsLeft !== 0 && !orders.some((order) => order.service === "placement") && (
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void purchase("placement", offer.placementPriceMinor!)}>
             {busy ? "Оплачиваем…" : `Разместить в рекламном блоке — ${formatServicePrice(offer.placementPriceMinor)} USD`}
           </button>

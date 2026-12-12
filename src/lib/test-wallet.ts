@@ -3,6 +3,7 @@ import type { PaidService, Prisma, WalletTopup } from "@/generated/prisma/client
 import { createGmpayOrder, gmpayTestConfig, queryGmpayOrder, type GatewayOrder } from "@/lib/gmpay-test-gateway";
 import { gmpayDecimalUnits, sameGmpayAmount } from "@/lib/gmpay-signature";
 import { hasPlacementTime, newPlacementPeriod } from "@/lib/paid-placement";
+import { hasFreePlacementSlot, lockPlacementSlots } from "@/lib/paid-placement-slots";
 import { lockListing } from "@/lib/paid-service-locking";
 import { PaidServiceError } from "@/lib/paid-service-orders";
 import { prisma } from "@/lib/prisma";
@@ -170,6 +171,12 @@ export async function purchaseWithWallet(
     const now = new Date();
     if (service === "placement" && (listing.isPaidPlacement || hasPlacementTime(listing, now))) {
       throw new PaidServiceError("Объявление уже размещено в рекламном блоке", 409);
+    }
+    if (service === "placement") {
+      await lockPlacementSlots(transaction);
+      if (!(await hasFreePlacementSlot(transaction, now))) {
+        throw new PaidServiceError("Свободных мест в рекламном блоке нет. Попробуйте позже", 409);
+      }
     }
     const settings = await transaction.paidServiceSettings.findUnique({ where: { id: 1 } });
     const price = service === "placement" ? settings?.placementPriceMinor : settings?.bumpPriceMinor;

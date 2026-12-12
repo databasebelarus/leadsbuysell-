@@ -28,5 +28,5 @@ VALUES
   (998016, 998001, 998001, 'buy', 'Paid block test 6', 'Test listing', '[]', 'approved', false, true, NOW(3)),
   (998017, 998001, 998001, 'buy', 'Paid block test 7', 'Test listing', '[]', 'approved', false, true, NOW(3));
 
-INSERT INTO paid_service_settings (id, currency, placement_price_minor, bump_price_minor)
-VALUES (1, 'USD', 100, 50);
+INSERT INTO paid_service_settings (id, currency, placement_price_minor, bump_price_minor, placement_slots)
+VALUES (1, 'USD', 100, 50, NULL);

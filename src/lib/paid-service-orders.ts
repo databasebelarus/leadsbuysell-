@@ -3,6 +3,7 @@ import type { PaidService, PaidServiceOrder, Prisma } from "@/generated/prisma/c
 import { createGmpayOrder, gmpayTestConfig, queryGmpayOrder, type GatewayOrder } from "@/lib/gmpay-test-gateway";
 import { sameGmpayAmount } from "@/lib/gmpay-signature";
 import { hasPlacementTime, newPlacementPeriod } from "@/lib/paid-placement";
+import { hasFreePlacementSlot, lockPlacementSlots } from "@/lib/paid-placement-slots";
 import { lockListing } from "@/lib/paid-service-locking";
 import { prisma } from "@/lib/prisma";
 
@@ -40,6 +41,12 @@ export async function reservePaidService(
     if (service === "placement" && (listing.isPaidPlacement || hasPlacementTime(listing, new Date()))) {
       throw new PaidServiceError("Объявление уже размещено в рекламном блоке", 409);
     }
+    if (service === "placement") {
+      await lockPlacementSlots(transaction);
+      if (!(await hasFreePlacementSlot(transaction, new Date()))) {
+        throw new PaidServiceError("Свободных мест в рекламном блоке нет. Попробуйте позже", 409);
+      }
+    }
     const settings = await transaction.paidServiceSettings.findUnique({ where: { id: 1 } });
     const amountMinor = service === "placement" ? settings?.placementPriceMinor : settings?.bumpPriceMinor;
     if (!settings || amountMinor == null) throw new PaidServiceError("Продажа услуги отключена", 409);
@@ -51,7 +58,7 @@ export async function reservePaidService(
     });
     await transaction.paidServiceReservation.create({ data: { listingId, service, orderId: order.id } });
     return order;
-  });
+  }, { isolationLevel: "ReadCommitted" });
 }
 
 function sameSnapshot(order: PaidServiceOrder, provider: GatewayOrder): boolean {

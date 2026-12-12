@@ -60,8 +60,8 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
   }
   try {
     await prisma.paidServiceSettings.upsert({
-      where: { id: 1 }, create: { id: 1, currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50 },
-      update: { currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50 },
+      where: { id: 1 }, create: { id: 1, currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null },
+      update: { currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null },
     });
     const id = randomUUID();
     await createWalletTopup(998100, id, 150);
@@ -136,6 +136,20 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     ]);
     assert.equal(placements.filter((result) => result.status === "fulfilled").length, 1);
     assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 0);
+
+    // A full advertising block rejects new purchases before any money is taken.
+    const placed = await prisma.listing.findFirstOrThrow({
+      where: { userId: 998100, paidPlacementUntil: { not: null } },
+      select: { id: true },
+    });
+    const free = placed.id === 998101 ? 998102 : 998101;
+    await prisma.paidServiceSettings.update({ where: { id: 1 }, data: { placementSlots: 1 } });
+    await assert.rejects(
+      () => purchaseWithWallet(998100, randomUUID(), free, "placement", 100),
+      /Свободных мест в рекламном блоке нет/,
+    );
+    await prisma.paidServiceSettings.update({ where: { id: 1 }, data: { placementSlots: null } });
+
     await assert.rejects(() => purchaseWithWallet(998100, randomUUID(), 998103, "bump", 50));
     assert.equal(await prisma.walletTransaction.count({ where: { userId: 998100 } }), 3);
     await assert.rejects(() => prisma.user.delete({ where: { id: 998100 } }));

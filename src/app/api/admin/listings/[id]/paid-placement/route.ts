@@ -3,6 +3,7 @@ import { badRequest, requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { lockListing } from "@/lib/paid-service-locking";
 import { hasPlacementTime } from "@/lib/paid-placement";
+import { hasFreePlacementSlot, lockPlacementSlots } from "@/lib/paid-placement-slots";
 
 export async function PATCH(
   request: Request,
@@ -35,9 +36,15 @@ export async function PATCH(
     if (pending || hasPlacementTime(listing, new Date())) {
       return NextResponse.json({ error: "Для объявления есть оплаченный срок или незавершённый счёт" }, { status: 409 });
     }
+    if (body.isPaidPlacement && !listing.isPaidPlacement) {
+      await lockPlacementSlots(transaction);
+      if (!(await hasFreePlacementSlot(transaction, new Date()))) {
+        return NextResponse.json({ error: "Свободных мест в рекламном блоке нет" }, { status: 409 });
+      }
+    }
     await transaction.listing.update({ where: { id: listingId }, data: { isPaidPlacement: body.isPaidPlacement } });
     return null;
-  });
+  }, { isolationLevel: "ReadCommitted" });
   if (response) return response;
 
   return NextResponse.json({ isPaidPlacement: body.isPaidPlacement });

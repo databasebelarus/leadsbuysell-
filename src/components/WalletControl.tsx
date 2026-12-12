@@ -95,7 +95,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
           <summary className="cursor-pointer">История операций (последние 100)</summary>
           <ul className="mt-2 space-y-1 text-sm">
             {wallet.transactions.map((item) => <li key={item.id}>
-              {formatDateTime(item.createdAt)} · {item.kind === "topup" ? "Пополнение" : item.kind === "placement" ? "Размещение" : "Платный UP"}
+              {formatDateTime(item.createdAt)} · {item.kind === "topup" ? "Пополнение" : item.kind === "placement" ? "Рекламный блок" : "Платный UP"}
               {item.listingId !== null && ` #${item.listingId}`} · {item.amountMinor > 0 ? "+" : "−"}{formatServicePrice(Math.abs(item.amountMinor))} USD · баланс {formatServicePrice(item.balanceAfterMinor)} USD
             </li>)}
           </ul>

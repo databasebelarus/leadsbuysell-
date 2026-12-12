@@ -5,12 +5,23 @@ import {
   parseServicePrice,
 } from "@/lib/paid-service-pricing";
 import { prisma } from "@/lib/prisma";
+import { countActivePlacements } from "@/lib/paid-placement-slots";
+
+const MAX_PLACEMENT_SLOTS = 100;
+
+/** Пустая строка — лимит не задан; иначе целое число от 1 до 100. */
+function parsePlacementSlots(value: unknown): number | null | undefined {
+  if (value === "") return null;
+  if (typeof value !== "string" || !/^[1-9]\d{0,2}$/.test(value)) return undefined;
+  const slots = Number(value);
+  return slots <= MAX_PLACEMENT_SLOTS ? slots : undefined;
+}
 
 export async function GET() {
   const { error } = await requireAdmin();
   if (error) return error;
 
-  const [settings, orders, topups] = await Promise.all([
+  const [settings, orders, topups, usedSlots] = await Promise.all([
     prisma.paidServiceSettings.findUnique({ where: { id: 1 } }),
     prisma.paidServiceOrder.findMany({
       where: {
@@ -32,11 +43,14 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
+    countActivePlacements(new Date()),
   ]);
   return NextResponse.json({
     currency: settings?.currency ?? "USD",
     placementPrice: settings?.placementPriceMinor == null ? "" : formatServicePrice(settings.placementPriceMinor),
     bumpPrice: settings?.bumpPriceMinor == null ? "" : formatServicePrice(settings.bumpPriceMinor),
+    placementSlots: settings?.placementSlots == null ? "" : String(settings.placementSlots),
+    usedSlots,
     orders,
     topups,
   }, { headers: { "Cache-Control": "private, no-store" } });
@@ -49,7 +63,7 @@ export async function PUT(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || !("currency" in body) ||
       !("placementPrice" in body) || !("bumpPrice" in body) ||
-      body.currency !== "USD") {
+      !("placementSlots" in body) || body.currency !== "USD") {
     return badRequest("Пока поддерживаются только цены в USD");
   }
   const placementPriceMinor = parseServicePrice(body.placementPrice);
@@ -57,10 +71,14 @@ export async function PUT(request: Request) {
   if (placementPriceMinor === undefined || bumpPriceMinor === undefined) {
     return badRequest("Введите положительную цену с точностью до двух знаков или оставьте поле пустым");
   }
+  const placementSlots = parsePlacementSlots(body.placementSlots);
+  if (placementSlots === undefined) {
+    return badRequest("Количество мест — целое число от 1 до 100 или пустое поле");
+  }
   await prisma.paidServiceSettings.upsert({
     where: { id: 1 },
-    create: { id: 1, currency: body.currency, placementPriceMinor, bumpPriceMinor },
-    update: { currency: body.currency, placementPriceMinor, bumpPriceMinor },
+    create: { id: 1, currency: body.currency, placementPriceMinor, bumpPriceMinor, placementSlots },
+    update: { currency: body.currency, placementPriceMinor, bumpPriceMinor, placementSlots },
   });
   return NextResponse.json({ ok: true });
 }

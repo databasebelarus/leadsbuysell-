@@ -17,6 +17,8 @@ export function PaidServiceSettingsAdmin() {
   const [currency, setCurrency] = useState<PaidServiceCurrency>("USD");
   const [placementPrice, setPlacementPrice] = useState("");
   const [bumpPrice, setBumpPrice] = useState("");
+  const [placementSlots, setPlacementSlots] = useState("");
+  const [usedSlots, setUsedSlots] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -35,6 +37,8 @@ export function PaidServiceSettingsAdmin() {
           setCurrency(data.currency);
           setPlacementPrice(data.placementPrice);
           setBumpPrice(data.bumpPrice);
+          setPlacementSlots(data.placementSlots ?? "");
+          setUsedSlots(typeof data.usedSlots === "number" ? data.usedSlots : 0);
           setOrders(data.orders);
           setTopups(data.topups);
           setLoaded(true);
@@ -56,11 +60,16 @@ export function PaidServiceSettingsAdmin() {
       const response = await fetch("/api/admin/paid-services", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currency, placementPrice, bumpPrice }),
+        body: JSON.stringify({ currency, placementPrice, bumpPrice, placementSlots }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Не удалось сохранить цены");
       setMessage("Цены сохранены");
+      const refreshed = await fetch("/api/admin/paid-services", { cache: "no-store" });
+      if (refreshed.ok) {
+        const fresh = await refreshed.json();
+        setUsedSlots(typeof fresh.usedSlots === "number" ? fresh.usedSlots : 0);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Не удалось сохранить цены");
     } finally {
@@ -99,6 +108,16 @@ export function PaidServiceSettingsAdmin() {
         <span>Платный UP</span>
         <input type="text" inputMode="decimal" value={bumpPrice} onChange={(event) => setBumpPrice(event.target.value)} disabled={loading || saving} placeholder="Например, 1.00" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
       </label>
+      <label className="field">
+        <span>Мест в рекламном блоке</span>
+        <input type="text" inputMode="numeric" value={placementSlots} onChange={(event) => setPlacementSlots(event.target.value)} disabled={loading || saving} placeholder="Например, 6" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
+      </label>
+      <p className="text-sm text-[var(--muted)]">
+        Пустое поле — без ограничения. Сейчас занято мест: {usedSlots}
+        {placementSlots !== "" && ` из ${placementSlots}`}. Место занимают объявления,
+        размещённые администратором вручную, и объявления с неистёкшим оплаченным сроком,
+        включая временно снятые с публикации, а также незавершённые счета.
+      </p>
       {message && <p role="status" className="text-sm">{message}</p>}
       <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={!loaded || loading || saving}>
         {saving ? "Сохраняем…" : "Сохранить цены"}

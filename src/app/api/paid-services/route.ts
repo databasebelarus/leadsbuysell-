@@ -3,6 +3,7 @@ import { z } from "zod";
 import { badRequest, requireUser } from "@/lib/auth";
 import { gmpayTestConfig } from "@/lib/gmpay-test-gateway";
 import { PaidServiceError } from "@/lib/paid-service-orders";
+import { placementSlotsLeft } from "@/lib/paid-placement-slots";
 import { prisma } from "@/lib/prisma";
 import { purchaseWithWallet } from "@/lib/test-wallet";
 
@@ -17,7 +18,7 @@ const requestSchema = z.object({
 export async function GET() {
   const { user, error } = await requireUser();
   if (error) return error;
-  const [settings, orders] = await Promise.all([
+  const [settings, orders, slotsLeft] = await Promise.all([
     prisma.paidServiceSettings.findUnique({ where: { id: 1 } }),
     prisma.paidServiceOrder.findMany({
       where: {
@@ -31,12 +32,14 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
+    placementSlotsLeft(new Date()),
   ]);
   return NextResponse.json({
     enabled: Boolean(gmpayTestConfig()),
     currency: settings?.currency ?? "USD",
     placementPriceMinor: settings?.placementPriceMinor ?? null,
     bumpPriceMinor: settings?.bumpPriceMinor ?? null,
+    placementSlotsLeft: slotsLeft,
     orders,
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

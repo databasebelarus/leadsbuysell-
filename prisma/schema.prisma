@@ -209,6 +209,7 @@ model PaidServiceSettings {
   currency            String   @default("USD") @db.VarChar(3)
   placementPriceMinor Int?     @map("placement_price_minor")
   bumpPriceMinor      Int?     @map("bump_price_minor")
+  placementSlots      Int?     @map("placement_slots")
   updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("paid_service_settings")
