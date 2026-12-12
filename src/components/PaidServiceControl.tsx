@@ -92,7 +92,7 @@ export function PaidServiceControl({
       {active && offer.currency === "USD" && <div className="flex flex-wrap gap-2">
         {offer.placementPriceMinor !== null && !placementActive && !orders.some((order) => order.service === "placement") && (
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void purchase("placement", offer.placementPriceMinor!)}>
-            {busy ? "Оплачиваем…" : `На главную на 10 дней — ${formatServicePrice(offer.placementPriceMinor)} USD`}
+            {busy ? "Оплачиваем…" : `Разместить в рекламном блоке — ${formatServicePrice(offer.placementPriceMinor)} USD`}
           </button>
         )}
       </div>}
