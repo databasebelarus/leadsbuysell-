@@ -203,9 +203,9 @@ textarea {
 }
 
 .btn-success {
-  background: var(--ok);
+  background: #166534;
   color: #ffffff;
-  border-color: var(--ok);
+  border-color: #166534;
 }
 
 .btn-success:hover {
