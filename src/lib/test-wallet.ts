@@ -120,6 +120,54 @@ export async function reconcileWalletTopup(id: string, validateProvider?: (provi
   return applyTopupState(id, provider);
 }
 
+export async function cancelWalletTopup(userId: number, id: string) {
+  const identity = await prisma.walletTopup.findUnique({
+    where: { id },
+    select: { id: true, userId: true, status: true, amountMinor: true },
+  });
+  if (!identity) throw new PaidServiceError("Счёт пополнения не найден", 404);
+  if (identity.userId !== userId) throw new PaidServiceError("Счёт пополнения не принадлежит этому пользователю", 403);
+  if (identity.status === "paid") {
+    throw new PaidServiceError("Оплаченное пополнение отменить нельзя", 409);
+  }
+  if (identity.status === "review") {
+    throw new PaidServiceError("Пополнение требует проверки администратором", 409);
+  }
+  if (identity.status === "closed") return identity;
+
+  const config = gmpayTestConfig();
+  if (config) {
+    const provider = await queryGmpayOrder(config, {
+      id,
+      currency: "USD",
+      amountMinor: identity.amountMinor,
+    });
+    if (provider?.status === 2) {
+      await reconcileWalletTopup(id);
+      throw new PaidServiceError("Пополнение уже оплачено или требует проверки администратором", 409);
+    }
+  }
+
+  return prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT id FROM wallet_topups WHERE id = ${id} FOR UPDATE`;
+    const order = await transaction.walletTopup.findUniqueOrThrow({ where: { id } });
+    if (order.userId !== userId) {
+      throw new PaidServiceError("Счёт пополнения не принадлежит этому пользователю", 403);
+    }
+    if (order.status === "paid") {
+      throw new PaidServiceError("Оплаченное пополнение отменить нельзя", 409);
+    }
+    if (order.status === "review") {
+      throw new PaidServiceError("Пополнение требует проверки администратором", 409);
+    }
+    if (order.status === "closed") return order;
+    return transaction.walletTopup.update({
+      where: { id },
+      data: { status: "closed" },
+    });
+  }, { isolationLevel: "ReadCommitted" });
+}
+
 export async function processWalletTopups() {
   if (!gmpayTestConfig()) return;
   const orders = await prisma.walletTopup.findMany({

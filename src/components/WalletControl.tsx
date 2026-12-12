@@ -15,6 +15,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cancelingTopupId, setCancelingTopupId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -72,20 +73,52 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
     void createTopup(minor);
   }
 
+  async function cancelTopup(id: string, amountMinor: number) {
+    if (!confirm("Отменить счёт пополнения? Счёт будет закрыт, а средства списаны не будут.")) return;
+    setCancelingTopupId(id);
+    setError("");
+    try {
+      const response = await fetch(`/api/wallet/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof data?.error === "string" && data.error
+            ? data.error
+            : "Не удалось отменить пополнение",
+        );
+      }
+      sessionStorage.removeItem(`test-wallet-topup-${amountMinor}`);
+      setAmount("");
+      await load();
+    } catch (cancelError) {
+      await load();
+      setError(cancelError instanceof Error ? cancelError.message : "Не удалось отменить пополнение");
+    } finally {
+      setCancelingTopupId(null);
+    }
+  }
+
   if (!wallet && !error) return null;
-  if (wallet && !wallet.enabled) return null;
   return (
     <section id="wallet" className="card-surface scroll-mt-24 space-y-3 p-5">
       <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">Кошелёк</h2>
       {wallet && <>
         <p>Баланс: <strong>{formatServicePrice(wallet.balanceMinor)} USD</strong></p>
         <p className="text-sm text-[var(--muted)]">Пополнение в USDT. Вывод средств — только через обращение к администратору сайта; спорные платежи рассматривает администратор.</p>
+        {!wallet.enabled && (
+          <p role="status" className="rounded-xl bg-[var(--warn-soft)] px-3 py-2 text-sm text-[var(--warn)]">
+            Пополнение временно недоступно
+          </p>
+        )}
         <div className="flex flex-wrap items-end gap-2">
           <label className="field">
             <span>Сумма пополнения в USD</span>
-            <input type="text" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} placeholder="10.00" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
+            <input type="text" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={!wallet.enabled || busy} placeholder="10.00" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
           </label>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? "Подождите…" : "Пополнить"}</button>
+          <button type="button" className="btn btn-primary" disabled={!wallet.enabled || busy} onClick={submit}>{busy ? "Подождите…" : "Пополнить"}</button>
         </div>
         {wallet.topups.map((order) => (
           <div key={order.id} className="text-sm">
@@ -93,6 +126,16 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
             {order.status === "review" ? "требует проверки администратором" :
               order.paymentUrl ? <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer" className="underline">открыть счёт</a> : "счёт подготавливается"}
             {order.status === "creating" && <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy} onClick={() => void createTopup(order.amountMinor, order.id)}>Повторить запрос</button>}
+            {(order.status === "creating" || order.status === "pending") && (
+              <button
+                type="button"
+                className="btn btn-sm btn-danger ml-2"
+                disabled={busy || cancelingTopupId !== null}
+                onClick={() => void cancelTopup(order.id, order.amountMinor)}
+              >
+                {cancelingTopupId === order.id ? "Отменяем…" : "Отменить счёт"}
+              </button>
+            )}
           </div>
         ))}
         {wallet.transactions.length > 0 && <details>

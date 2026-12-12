@@ -14,7 +14,7 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
   process.env.GMPAY_TEST_PID = "100000000001";
   process.env.GMPAY_TEST_SECRET = "test-only-signing-key";
   const { prisma } = await import("../src/lib/prisma");
-  const { createWalletTopup, reconcileWalletTopup, purchaseWithWallet } = await import("../src/lib/test-wallet");
+  const { createWalletTopup, reconcileWalletTopup, cancelWalletTopup, purchaseWithWallet } = await import("../src/lib/test-wallet");
   const { signGmpay } = await import("../src/lib/gmpay-signature");
   const { POST: webhook } = await import("../src/app/gmpay-test-webhook/route");
   const realFetch = globalThis.fetch;
@@ -76,6 +76,18 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 150);
     assert.equal(await prisma.walletTransaction.count({ where: { userId: 998100, kind: "topup" } }), 1);
     assert.ok(await prisma.walletTransaction.findUnique({ where: { topupId: id } }));
+
+    const canceledId = randomUUID();
+    await createWalletTopup(998100, canceledId, 25);
+    await reconcileWalletTopup(canceledId);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: canceledId } })).status, "pending");
+    await cancelWalletTopup(998100, canceledId);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: canceledId } })).status, "closed");
+    await assert.rejects(
+      () => cancelWalletTopup(998100, id),
+      /Оплаченное пополнение отменить нельзя/,
+    );
+
     assert.equal((await notify(invoice)).status, 200);
     invoice.status_detail = "overpaid";
     assert.equal((await notify(invoice)).status, 200);
