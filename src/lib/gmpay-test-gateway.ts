@@ -7,7 +7,11 @@ type GatewayConfig = {
   secret: string;
   baseUrl: string;
   notifyUrl: string;
+  orderName: string;
 };
+
+const DEFAULT_BASE_URL = "https://pay-test.leadsbuysell.ru";
+const DEFAULT_ORDER_NAME = "Test service - Nile only";
 
 export class GmpayGatewayError extends Error {}
 
@@ -35,12 +39,24 @@ export function gmpayTestConfig(): GatewayConfig | null {
   if (!pid || !/^\d{1,128}$/.test(pid) || !secret) {
     throw new Error("GMPay test credentials are not configured");
   }
-  return {
-    pid,
-    secret,
-    baseUrl: "https://pay-test.leadsbuysell.ru",
-    notifyUrl: "https://pay-test.leadsbuysell.ru/gmpay-test-webhook",
-  };
+  const baseUrl = (process.env.GMPAY_TEST_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
+  const notifyUrl = process.env.GMPAY_TEST_NOTIFY_URL || `${baseUrl}/gmpay-test-webhook`;
+  const orderName = process.env.GMPAY_TEST_ORDER_NAME || DEFAULT_ORDER_NAME;
+  for (const [name, value] of [["GMPAY_TEST_BASE_URL", baseUrl], ["GMPAY_TEST_NOTIFY_URL", notifyUrl]]) {
+    let parsed: URL;
+    try {
+      parsed = new URL(value);
+    } catch {
+      throw new Error(`${name} is not a valid URL`);
+    }
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      throw new Error(`${name} must be a public HTTPS URL without credentials`);
+    }
+  }
+  if (!orderName.trim() || orderName.length > 100) {
+    throw new Error("GMPAY_TEST_ORDER_NAME must be 1 to 100 characters");
+  }
+  return { pid, secret, baseUrl, notifyUrl, orderName };
 }
 
 function validateOrder(value: unknown, order: ExpectedOrder, config: GatewayConfig): GatewayOrder {
@@ -103,7 +119,7 @@ export async function createGmpayOrder(config: GatewayConfig, order: ExpectedOrd
     token: "USDT",
     network: "tron",
     notify_url: config.notifyUrl,
-    name: "Test service - Nile only",
+    name: config.orderName,
   };
   const response = await requestGateway(`${config.baseUrl}/payments/gmpay/v1/order/create-transaction`, {
     method: "POST",
