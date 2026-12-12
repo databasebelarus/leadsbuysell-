@@ -45,7 +45,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
       });
       const data = await response.json();
       if (!response.ok) {
-        if (!existingId && response.status < 500) sessionStorage.removeItem(key);
+        if (!existingId) sessionStorage.removeItem(key);
         throw new Error(
           typeof data?.error === "string" && data.error
             ? data.error

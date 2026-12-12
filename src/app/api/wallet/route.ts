@@ -48,6 +48,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 503 });
     }
     console.error("Wallet top-up failed", error);
-    return NextResponse.json({ error: "Не удалось получить счёт. Повторите попытку." }, { status: 503 });
+    const detail = error instanceof Error && error.message
+      ? error.message
+      : "Не удалось получить счёт";
+    return NextResponse.json({ error: detail }, { status: 503 });
   }
 }
