@@ -60,8 +60,20 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
   }
   try {
     await prisma.paidServiceSettings.upsert({
-      where: { id: 1 }, create: { id: 1, currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null },
-      update: { currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null },
+      where: { id: 1 }, create: { id: 1, currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null, walletTopupsEnabled: true },
+      update: { currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null, walletTopupsEnabled: true },
+    });
+    await prisma.paidServiceSettings.update({
+      where: { id: 1 },
+      data: { walletTopupsEnabled: false },
+    });
+    await assert.rejects(
+      () => createWalletTopup(998100, randomUUID(), 100),
+      /Пополнение кошелька временно отключено/,
+    );
+    await prisma.paidServiceSettings.update({
+      where: { id: 1 },
+      data: { walletTopupsEnabled: true },
     });
     const id = randomUUID();
     await createWalletTopup(998100, id, 150);

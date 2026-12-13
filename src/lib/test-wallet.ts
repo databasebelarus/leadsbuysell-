@@ -26,6 +26,13 @@ export async function createWalletTopup(userId: number, id: string, amountMinor:
     throw new PaidServiceError("Некорректная сумма пополнения", 400);
   }
   return prisma.$transaction(async (transaction) => {
+    const settings = await transaction.paidServiceSettings.findUnique({
+      where: { id: 1 },
+      select: { walletTopupsEnabled: true },
+    });
+    if (settings?.walletTopupsEnabled === false) {
+      throw new PaidServiceError("Пополнение кошелька временно отключено администратором", 409);
+    }
     await lockWallet(transaction, userId);
     const existing = await transaction.walletTopup.findUnique({ where: { id } });
     if (existing) {

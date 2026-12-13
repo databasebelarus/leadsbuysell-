@@ -19,6 +19,7 @@ export function PaidServiceSettingsAdmin() {
   const [bumpPrice, setBumpPrice] = useState("");
   const [placementSlots, setPlacementSlots] = useState("");
   const [usedSlots, setUsedSlots] = useState(0);
+  const [walletTopupsEnabled, setWalletTopupsEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -39,6 +40,7 @@ export function PaidServiceSettingsAdmin() {
           setBumpPrice(data.bumpPrice);
           setPlacementSlots(data.placementSlots ?? "");
           setUsedSlots(typeof data.usedSlots === "number" ? data.usedSlots : 0);
+          setWalletTopupsEnabled(data.walletTopupsEnabled !== false);
           setOrders(data.orders);
           setTopups(data.topups);
           setLoaded(true);
@@ -60,7 +62,13 @@ export function PaidServiceSettingsAdmin() {
       const response = await fetch("/api/admin/paid-services", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currency, placementPrice, bumpPrice, placementSlots }),
+        body: JSON.stringify({
+          currency,
+          placementPrice,
+          bumpPrice,
+          placementSlots,
+          walletTopupsEnabled,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Не удалось сохранить цены");
@@ -111,6 +119,21 @@ export function PaidServiceSettingsAdmin() {
       <label className="field">
         <span>Мест в рекламном блоке</span>
         <input type="text" inputMode="numeric" value={placementSlots} onChange={(event) => setPlacementSlots(event.target.value)} disabled={loading || saving} placeholder="Например, 6" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
+      </label>
+      <label className="flex items-center gap-3">
+        <input
+          type="checkbox"
+          checked={walletTopupsEnabled}
+          onChange={(event) => setWalletTopupsEnabled(event.target.checked)}
+          disabled={loading || saving}
+          className="h-5 w-5"
+        />
+        <span>
+          <strong>Пополнение кошелька</strong>
+          <span className="block text-sm text-[var(--muted)]">
+            При отключении пользователи не смогут создавать новые счета пополнения.
+          </span>
+        </span>
       </label>
       <p className="text-sm text-[var(--muted)]">
         Пустое поле — без ограничения. Сейчас занято мест: {usedSlots}

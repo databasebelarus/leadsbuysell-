@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fetchSessionUser } from "@/lib/client-session";
 import { readJsonResponse } from "@/lib/client-json";
+import { formatServicePrice } from "@/lib/paid-service-pricing";
 import type { SessionUser } from "@/lib/types";
 
 const TELEGRAM_CHANNEL_URL = "https://t.me/leadsbuysell_ru";
@@ -19,6 +20,7 @@ export function Header() {
     count: number;
     error: string | null;
   } | null>(null);
+  const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
   const adminId = user?.role === "admin" ? user.id : null;
   const currentAdminNotice =
     adminId !== null && pendingNotice?.adminId === adminId
@@ -38,6 +40,51 @@ export function Header() {
     });
     return () => { active = false; };
   }, [pathname]);
+
+  useEffect(() => {
+    if (user?.id == null) {
+      return;
+    }
+
+    let active = true;
+    let requestInProgress = false;
+
+    async function refreshWalletBalance() {
+      if (!active || requestInProgress || document.visibilityState !== "visible") return;
+      requestInProgress = true;
+      try {
+        const response = await fetch("/api/wallet", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error("Не удалось загрузить баланс кошелька");
+        if (
+          active &&
+          typeof data === "object" &&
+          data !== null &&
+          typeof data.balanceMinor === "number"
+        ) {
+          setWalletBalanceMinor(data.balanceMinor);
+        }
+      } catch {
+        if (active) setWalletBalanceMinor(null);
+      } finally {
+        requestInProgress = false;
+      }
+    }
+
+    void refreshWalletBalance();
+    const intervalId = window.setInterval(() => {
+      void refreshWalletBalance();
+    }, 30_000);
+    document.addEventListener("visibilitychange", refreshWalletBalance);
+    window.addEventListener("focus", refreshWalletBalance);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", refreshWalletBalance);
+      window.removeEventListener("focus", refreshWalletBalance);
+    };
+  }, [user?.id, pathname]);
 
   useEffect(() => {
     if (user?.id == null) return;
@@ -157,6 +204,7 @@ export function Header() {
     setMenuPath(null);
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
+    setWalletBalanceMinor(null);
     router.push("/");
     router.refresh();
   }
@@ -238,13 +286,18 @@ export function Header() {
                 aria-label={`Профиль: ${user.name}`}
                 aria-current={pathname === "/profile" ? "page" : undefined}
                 title="Открыть профиль"
-                className={`max-w-[80px] truncate rounded-xl px-2 py-2 text-sm xl:max-w-[160px] ${
+                className={`flex max-w-[220px] items-center gap-2 rounded-xl px-2 py-2 text-sm ${
                   pathname === "/profile"
                     ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
                     : "text-[var(--muted)] hover:bg-[var(--hover-bg)] hover:text-[var(--brand)]"
                 }`}
               >
-                {user.name}
+                <span className="max-w-[100px] truncate xl:max-w-[130px]">{user.name}</span>
+                {walletBalanceMinor !== null && (
+                  <span className="whitespace-nowrap font-semibold text-[var(--brand-name)]">
+                    {formatServicePrice(walletBalanceMinor)} USD
+                  </span>
+                )}
               </Link>
               <button type="button" className="btn btn-secondary" onClick={logout}>
                 Выйти
@@ -377,7 +430,14 @@ export function Header() {
                   }`}
                   onClick={() => setMenuPath(null)}
                 >
-                  {user.name}
+                  <span className="flex items-center justify-between gap-3">
+                    <span>{user.name}</span>
+                    {walletBalanceMinor !== null && (
+                      <span className="whitespace-nowrap font-semibold text-[var(--brand-name)]">
+                        {formatServicePrice(walletBalanceMinor)} USD
+                      </span>
+                    )}
+                  </span>
                 </Link>
                 <button
                   type="button"

@@ -8,9 +8,9 @@ import { BlogAdmin } from "@/components/BlogAdmin";
 import { SiteAnnouncementAdmin } from "@/components/SiteAnnouncementAdmin";
 import { TelegramPublishingAdmin } from "@/components/TelegramPublishingAdmin";
 import { PaidServiceSettingsAdmin } from "@/components/PaidServiceSettingsAdmin";
+import { UserReportsAdmin } from "@/components/UserReportsAdmin";
 import { TelegramListingControl } from "@/components/TelegramListingControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
-import { ThumbIcon } from "@/components/ThumbIcon";
 import { fetchSessionUser } from "@/lib/client-session";
 import { formatCountryCode, formatDate, formatDateTime } from "@/lib/format";
 import type { Category, Listing, SessionUser } from "@/lib/types";
@@ -23,7 +23,8 @@ type Tab =
   | "blog"
   | "announcement"
   | "paid-services"
-  | "telegram";
+  | "telegram"
+  | "reports";
 type AllListingsFilter = "all" | Listing["status"];
 type AdminUser = {
   id: number;
@@ -36,8 +37,11 @@ type AdminUser = {
   lastLoginIp: string | null;
   lastLoginCountry: string | null;
   isOnline: boolean;
-  _count: { listings: number };
-  rating: { positive: number; negative: number };
+  _count: {
+    listings: number;
+    reportsFiled: number;
+    reportsReceived: number;
+  };
 };
 
 const USERS_PAGE_SIZE = 50;
@@ -461,6 +465,7 @@ export default function AdminPage() {
             ["announcement", "Уведомление"],
             ["paid-services", "Цены услуг"],
             ["telegram", "Telegram"],
+            ["reports", "Жалобы"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -694,7 +699,7 @@ export default function AdminPage() {
             </p>
           </div>
           <div className="card-surface overflow-x-auto">
-            <table className="w-full min-w-[1050px] text-left text-sm">
+            <table className="w-full min-w-[1200px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--line)] text-[var(--muted)]">
                   <th className="p-3 font-medium">Пользователь</th>
@@ -703,7 +708,7 @@ export default function AdminPage() {
                   <th className="p-3 font-medium">На сайте</th>
                   <th className="p-3 font-medium">Email</th>
                   <th className="p-3 text-center font-medium">Объявления</th>
-                  <th className="p-3 text-center font-medium">Рейтинг</th>
+                  <th className="p-3 text-center font-medium">Жалобы</th>
                   <th className="p-3 font-medium">Действие</th>
                 </tr>
               </thead>
@@ -758,18 +763,10 @@ export default function AdminPage() {
                     <td className="p-3">{account.emailVerifiedAt ? "Подтверждён" : "Не подтверждён"}</td>
                     <td className="p-3 text-center">{account._count.listings}</td>
                     <td className="p-3 text-center whitespace-nowrap">
-                      <p>
-                        {account.rating.positive - account.rating.negative > 0 ? "+" : ""}
-                        {account.rating.positive - account.rating.negative}
+                      <p>Подал: {account._count.reportsFiled}</p>
+                      <p className="text-xs text-[var(--muted)]">
+                        На него: {account._count.reportsReceived}
                       </p>
-                      <div className="flex items-center justify-center gap-2 text-xs text-[var(--muted)]">
-                        <span className="inline-flex items-center gap-1" aria-label={`Положительные оценки: ${account.rating.positive}`}>
-                          <ThumbIcon size={16} /> {account.rating.positive}
-                        </span>
-                        <span className="inline-flex items-center gap-1" aria-label={`Отрицательные оценки: ${account.rating.negative}`}>
-                          <ThumbIcon down size={16} /> {account.rating.negative}
-                        </span>
-                      </div>
                     </td>
                     <td className="p-3">
                       <div className="flex flex-nowrap items-center gap-1">
@@ -842,6 +839,7 @@ export default function AdminPage() {
       {tab === "announcement" && <SiteAnnouncementAdmin />}
       {tab === "paid-services" && <PaidServiceSettingsAdmin />}
       {tab === "telegram" && <TelegramPublishingAdmin />}
+      {tab === "reports" && <UserReportsAdmin />}
     </div>
   );
 }

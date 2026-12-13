@@ -50,6 +50,7 @@ export async function GET() {
     placementPrice: settings?.placementPriceMinor == null ? "" : formatServicePrice(settings.placementPriceMinor),
     bumpPrice: settings?.bumpPriceMinor == null ? "" : formatServicePrice(settings.bumpPriceMinor),
     placementSlots: settings?.placementSlots == null ? "" : String(settings.placementSlots),
+    walletTopupsEnabled: settings?.walletTopupsEnabled ?? true,
     usedSlots,
     orders,
     topups,
@@ -63,7 +64,8 @@ export async function PUT(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || !("currency" in body) ||
       !("placementPrice" in body) || !("bumpPrice" in body) ||
-      !("placementSlots" in body) || body.currency !== "USD") {
+      !("placementSlots" in body) || !("walletTopupsEnabled" in body) ||
+      body.currency !== "USD" || typeof body.walletTopupsEnabled !== "boolean") {
     return badRequest("Пока поддерживаются только цены в USD");
   }
   const placementPriceMinor = parseServicePrice(body.placementPrice);
@@ -77,8 +79,21 @@ export async function PUT(request: Request) {
   }
   await prisma.paidServiceSettings.upsert({
     where: { id: 1 },
-    create: { id: 1, currency: body.currency, placementPriceMinor, bumpPriceMinor, placementSlots },
-    update: { currency: body.currency, placementPriceMinor, bumpPriceMinor, placementSlots },
+    create: {
+      id: 1,
+      currency: body.currency,
+      placementPriceMinor,
+      bumpPriceMinor,
+      placementSlots,
+      walletTopupsEnabled: body.walletTopupsEnabled,
+    },
+    update: {
+      currency: body.currency,
+      placementPriceMinor,
+      bumpPriceMinor,
+      placementSlots,
+      walletTopupsEnabled: body.walletTopupsEnabled,
+    },
   });
   return NextResponse.json({ ok: true });
 }

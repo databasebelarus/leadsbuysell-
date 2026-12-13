@@ -50,6 +50,12 @@ enum PaidServiceOrderStatus {
   review
 }
 
+enum UserReportStatus {
+  open
+  resolved
+  rejected
+}
+
 enum WalletTransactionKind {
   topup
   placement
@@ -74,9 +80,10 @@ model User {
   lastActiveAt            DateTime?                @map("last_active_at") @db.DateTime(3)
   listings                Listing[]
   emailVerificationTokens EmailVerificationToken[]
-  votesGiven              SellerVote[]             @relation("VotesGiven")
-  votesReceived           SellerVote[]             @relation("VotesReceived")
   wallet                  Wallet?
+  reportsFiled            UserReport[]             @relation("ReportsFiled")
+  reportsReceived         UserReport[]             @relation("ReportsReceived")
+  reportsResolved         UserReport[]             @relation("ReportsResolved")
 
   @@index([emailVerifiedAt, createdAt], map: "users_email_verified_at_created_at_idx")
   @@map("users")
@@ -129,16 +136,24 @@ model WalletTransaction {
   @@map("wallet_transactions")
 }
 
-model SellerVote {
-  voterId  Int     @map("voter_id")
-  sellerId Int     @map("seller_id")
-  positive Boolean
-  voter    User    @relation("VotesGiven", fields: [voterId], references: [id], onDelete: Cascade)
-  seller   User    @relation("VotesReceived", fields: [sellerId], references: [id], onDelete: Cascade)
+model UserReport {
+  id           String           @id @db.VarChar(36)
+  reporterId   Int              @map("reporter_id")
+  reportedId   Int              @map("reported_id")
+  subject      String           @db.VarChar(100)
+  text         String           @db.Text
+  status       UserReportStatus @default(open)
+  resolvedAt   DateTime?        @map("resolved_at") @db.DateTime(3)
+  resolvedById Int?             @map("resolved_by_id")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  reporter     User             @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Restrict)
+  reported     User             @relation("ReportsReceived", fields: [reportedId], references: [id], onDelete: Restrict)
+  resolvedBy   User?            @relation("ReportsResolved", fields: [resolvedById], references: [id], onDelete: Restrict)
 
-  @@id([voterId, sellerId])
-  @@index([sellerId], map: "seller_votes_seller_id_idx")
-  @@map("seller_votes")
+  @@index([reporterId, createdAt], map: "user_reports_reporter_id_created_at_idx")
+  @@index([reportedId, createdAt], map: "user_reports_reported_id_created_at_idx")
+  @@index([status, createdAt], map: "user_reports_status_created_at_idx")
+  @@map("user_reports")
 }
 
 model EmailVerificationToken {
@@ -210,6 +225,7 @@ model PaidServiceSettings {
   placementPriceMinor Int?     @map("placement_price_minor")
   bumpPriceMinor      Int?     @map("bump_price_minor")
   placementSlots      Int?     @map("placement_slots")
+  walletTopupsEnabled Boolean  @default(true) @map("wallet_topups_enabled")
   updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("paid_service_settings")

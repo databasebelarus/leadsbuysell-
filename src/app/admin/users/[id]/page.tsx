@@ -69,6 +69,12 @@ async function AdminUserDetails({
           category: { select: { name: true } },
         },
       },
+      _count: {
+        select: {
+          reportsFiled: true,
+          reportsReceived: true,
+        },
+      },
     },
   });
   if (!user) notFound();
@@ -91,6 +97,9 @@ async function AdminUserDetails({
         </p>
         <p className="text-sm text-[var(--muted)]">
           Объявлений: {user.listings.length}
+        </p>
+        <p className="text-sm text-[var(--muted)]">
+          Жалоб подал: {user._count.reportsFiled} · Жалоб на него: {user._count.reportsReceived}
         </p>
       </section>
 

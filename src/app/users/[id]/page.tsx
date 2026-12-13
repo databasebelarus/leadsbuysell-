@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ListingCard } from "@/components/ListingCard";
+import { ReportUserControl } from "@/components/ReportUserControl";
+import { getSession } from "@/lib/auth";
 import { listingActivityOrder, listingPublicInclude, serializeListing } from "@/lib/listings";
 import { CATEGORY_PAGE_SIZE, isPageOutOfRange, parsePage } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
@@ -29,13 +31,22 @@ export default async function UserPage({ params, searchParams }: UserPageProps) 
   }
 
   const activeListingWhere = { status: "approved" as const, isPaused: false };
-  const user = await prisma.user.findFirst({
-    where: { id: userId, listings: { some: activeListingWhere } },
-    select: {
-      name: true,
-      _count: { select: { listings: { where: activeListingWhere } } },
-    },
-  });
+  const [user, session] = await Promise.all([
+    prisma.user.findFirst({
+      where: { id: userId, listings: { some: activeListingWhere } },
+      select: {
+        name: true,
+        _count: {
+          select: {
+            listings: { where: activeListingWhere },
+            reportsFiled: true,
+            reportsReceived: true,
+          },
+        },
+      },
+    }),
+    getSession(),
+  ]);
   if (!user) notFound();
 
   const page = parsePage(query.page);
@@ -65,6 +76,17 @@ export default async function UserPage({ params, searchParams }: UserPageProps) 
           {user.name}
         </h1>
         <p className="text-sm text-[var(--muted)]">Активных объявлений: {total}</p>
+        {session?.role === "admin" && (
+          <div className="flex flex-wrap gap-3 text-sm">
+            <span className="chip">Жалоб подал: {user._count.reportsFiled}</span>
+            <span className="chip">На него жаловались: {user._count.reportsReceived}</span>
+          </div>
+        )}
+        <ReportUserControl
+          userId={userId}
+          userName={user.name}
+          canReport={Boolean(session && session.id !== userId)}
+        />
       </header>
       <section aria-label="Объявления пользователя" className="space-y-4">
         <h2 className="text-xl font-semibold">Объявления пользователя</h2>

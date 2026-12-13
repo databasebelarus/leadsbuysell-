@@ -7,7 +7,6 @@ import { ContactButtons } from "@/components/ContactButtons";
 import { ListingCard } from "@/components/ListingCard";
 import { ListingDisclaimer } from "@/components/ListingDisclaimer";
 import { ListingViewTracker } from "@/components/ListingViewTracker";
-import { SellerVote } from "@/components/SellerVote";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { getSession } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
@@ -96,20 +95,6 @@ export default async function ListingDetailPage({
     session?.id === listing.userId ||
     isAdmin;
   if (!canView) notFound();
-
-  const canVote =
-    session !== null &&
-    session.id !== listing.userId &&
-    listing.status === "approved" &&
-    !listing.isPaused;
-  const ownVote = canVote
-    ? await prisma.sellerVote.findUnique({
-        where: {
-          voterId_sellerId: { voterId: session.id, sellerId: listing.userId },
-        },
-        select: { positive: true },
-      })
-    : null;
 
   const serialized = serializeListing(listing);
 
@@ -220,13 +205,6 @@ export default async function ListingDetailPage({
               )}
             </div>
             <div className="ml-auto max-w-full space-y-2 text-right">
-              {canVote && (
-                <SellerVote
-                  key={listing.id}
-                  listingId={listing.id}
-                  initialVote={ownVote?.positive ?? null}
-                />
-              )}
               <p className="break-words text-sm text-[var(--muted)]">
                 Автор:{" "}
                 {listing.status === "approved" && !listing.isPaused ? (

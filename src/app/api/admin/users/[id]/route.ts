@@ -63,12 +63,14 @@ export async function DELETE(
       role: "user",
       listings: { none: { paidServiceReservations: { some: {} } } },
       wallet: { is: null },
+      reportsFiled: { none: {} },
+      reportsReceived: { none: {} },
     },
   });
   if (result.count !== 1) {
     const user = await prisma.user.findFirst({ where: { id: userId, role: "user" }, select: { id: true } });
     if (user) {
-      return NextResponse.json({ error: "Нельзя удалить аккаунт с кошельком или незавершёнными платежами" }, { status: 409 });
+      return NextResponse.json({ error: "Нельзя удалить аккаунт с кошельком, жалобами или незавершёнными платежами" }, { status: 409 });
     }
     return NextResponse.json({ error: "Пользователь не найден" }, { status: 404 });
   }
