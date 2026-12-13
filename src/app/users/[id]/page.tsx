@@ -33,7 +33,7 @@ export default async function UserPage({ params, searchParams }: UserPageProps) 
   const activeListingWhere = { status: "approved" as const, isPaused: false };
   const [user, session] = await Promise.all([
     prisma.user.findFirst({
-      where: { id: userId, listings: { some: activeListingWhere } },
+      where: { id: userId, role: "user" },
       select: {
         name: true,
         _count: {
