@@ -14,7 +14,7 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
   process.env.GMPAY_TEST_PID = "100000000001";
   process.env.GMPAY_TEST_SECRET = "test-only-signing-key";
   const { prisma } = await import("../src/lib/prisma");
-  const { createWalletTopup, reconcileWalletTopup, cancelWalletTopup, purchaseWithWallet } = await import("../src/lib/test-wallet");
+  const { createWalletTopup, reconcileWalletTopup, hideWalletTopup, processWalletTopups, purchaseWithWallet } = await import("../src/lib/test-wallet");
   const { signGmpay } = await import("../src/lib/gmpay-signature");
   const { POST: webhook } = await import("../src/app/gmpay-test-webhook/route");
   const realFetch = globalThis.fetch;
@@ -93,12 +93,21 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     await createWalletTopup(998100, canceledId, 25);
     await reconcileWalletTopup(canceledId);
     assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: canceledId } })).status, "pending");
-    await cancelWalletTopup(998100, canceledId);
-    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: canceledId } })).status, "closed");
+    await hideWalletTopup(998100, canceledId);
+    const hidden = await prisma.walletTopup.findUniqueOrThrow({ where: { id: canceledId } });
+    assert.equal(hidden.status, "pending");
+    assert.equal(hidden.isHidden, true);
     await assert.rejects(
-      () => cancelWalletTopup(998100, id),
-      /Оплаченное пополнение отменить нельзя/,
+      () => hideWalletTopup(998100, id),
+      /Оплаченное пополнение скрыть нельзя/,
     );
+
+    const hiddenCreatingId = randomUUID();
+    await createWalletTopup(998100, hiddenCreatingId, 20);
+    await hideWalletTopup(998100, hiddenCreatingId);
+    await reconcileWalletTopup(hiddenCreatingId);
+    assert.equal(provider.has(hiddenCreatingId), false);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: hiddenCreatingId } })).status, "creating");
 
     assert.equal((await notify(invoice)).status, 200);
     invoice.status_detail = "overpaid";
@@ -113,6 +122,7 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     partial.status_detail = "partially_paid";
     await reconcileWalletTopup(partialId);
     assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: partialId } })).status, "pending");
+    await hideWalletTopup(998100, partialId);
     partial.status = 3;
     partial.status_detail = "expired";
     await reconcileWalletTopup(partialId);
@@ -176,6 +186,17 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
 
     await assert.rejects(() => purchaseWithWallet(998100, randomUUID(), 998103, "bump", 50));
     assert.equal(await prisma.walletTransaction.count({ where: { userId: 998100 } }), 3);
+
+    const hiddenInvoice = provider.get(canceledId)!;
+    hiddenInvoice.status = 2;
+    hiddenInvoice.status_detail = "paid";
+    await processWalletTopups();
+    await processWalletTopups();
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: canceledId } })).status, "paid");
+    assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 25);
+    assert.equal(await prisma.walletTransaction.count({ where: { topupId: canceledId } }), 1);
+    assert.equal((await notify(hiddenInvoice)).status, 200);
+    assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 25);
     await assert.rejects(() => prisma.user.delete({ where: { id: 998100 } }));
   } finally {
     globalThis.fetch = realFetch;

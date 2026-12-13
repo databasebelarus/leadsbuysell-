@@ -16,7 +16,7 @@ type GatewayConfig = {
 const DEFAULT_BASE_URL = "https://pay-test.leadsbuysell.ru";
 const DEFAULT_ORDER_NAME = "LeadsBuySell";
 const DEFAULT_NETWORK = "tron";
-const DEFAULT_ALLOWED_NETWORKS = ["tron", "bsc"];
+const DEFAULT_ALLOWED_NETWORKS = ["tron", "bsc", "polygon", "ethereum", "solana"];
 
 export class GmpayGatewayError extends Error {}
 

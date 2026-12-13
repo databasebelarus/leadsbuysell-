@@ -103,6 +103,7 @@ model WalletTopup {
   id             String                 @id @db.VarChar(36)
   userId         Int                    @map("user_id")
   status         PaidServiceOrderStatus @default(creating)
+  isHidden       Boolean                @default(false) @map("is_hidden")
   amountMinor    Int                    @map("amount_minor")
   tradeId        String?                @unique(map: "wallet_topups_trade_id_key") @map("trade_id") @db.VarChar(128)
   actualAmount   String?                @map("actual_amount") @db.VarChar(40)

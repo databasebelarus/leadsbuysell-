@@ -22,7 +22,13 @@ export async function GET() {
       select: { walletTopupsEnabled: true },
     }),
     prisma.walletTopup.findMany({
-      where: { userId: user.id, status: { in: ["creating", "pending", "review"] } },
+      where: {
+        userId: user.id,
+        OR: [
+          { status: { in: ["creating", "pending"] }, isHidden: false },
+          { status: "review" },
+        ],
+      },
       select: { id: true, amountMinor: true, status: true, paymentUrl: true, createdAt: true },
       orderBy: { createdAt: "desc" }, take: 100,
     }),

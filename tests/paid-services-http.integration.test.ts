@@ -87,6 +87,7 @@ test("paid service settings and listing transitions enforce authorization", {
       where: { id: 998001 },
       data: { paidPlacementUntil: new Date(start.getTime() + 10 * 86_400_000), paidPlacementPausedAt: null },
     });
+
     assert.equal((await request("/api/listings/998001", user, "PATCH", { isPaused: true })).status, 200);
     const paused = await prisma.listing.findUniqueOrThrow({ where: { id: 998001 } });
     assert.ok(paused.paidPlacementPausedAt);
@@ -109,6 +110,37 @@ test("paid service settings and listing transitions enforce authorization", {
     assert.equal((await request("/api/listings/998005", user, "DELETE")).status, 409);
     assert.equal((await request("/api/admin/listings/998005", admin, "DELETE")).status, 409);
     assert.equal((await request("/api/admin/users/998001", admin, "DELETE")).status, 409);
+  } finally {
+    await prisma.$disconnect();
+  }
+});
+
+test("wallet hides pending invoices but shows hidden invoices requiring review", {
+  skip: !databaseUrl || !baseUrl || !process.env.JWT_SECRET,
+}, async () => {
+  assert.ok(databaseUrl && baseUrl && process.env.JWT_SECRET);
+  assert.equal(new URL(databaseUrl).pathname, "/paid_services_integration_test");
+  assert.equal(new URL(databaseUrl).hostname, "127.0.0.1");
+  assert.equal(new URL(baseUrl).hostname, "127.0.0.1");
+  process.env.DATABASE_URL = databaseUrl;
+  const { prisma } = await import("../src/lib/prisma");
+  const token = await new SignJWT({
+    sub: "998001", email: "paid-services-test@example.invalid", role: "user", name: "test",
+  }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("5m")
+    .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+  const headers = { cookie: `lbs_token=${token}` };
+  const id = randomUUID();
+  try {
+    await prisma.wallet.upsert({ where: { userId: 998001 }, create: { userId: 998001 }, update: {} });
+    await prisma.walletTopup.create({ data: { id, userId: 998001, amountMinor: 100, status: "pending" } });
+    const hide = await fetch(new URL(`/api/wallet/${id}`, baseUrl), { method: "DELETE", headers });
+    assert.equal(hide.status, 200);
+    const load = () => fetch(new URL("/api/wallet", baseUrl), { headers }).then((response) => response.json());
+    let wallet = await load();
+    assert.equal(wallet.topups.some((topup: { id: string }) => topup.id === id), false);
+    await prisma.walletTopup.update({ where: { id }, data: { status: "review" } });
+    wallet = await load();
+    assert.equal(wallet.topups.some((topup: { id: string }) => topup.id === id), true);
   } finally {
     await prisma.$disconnect();
   }

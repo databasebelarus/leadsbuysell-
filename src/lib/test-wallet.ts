@@ -83,13 +83,13 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
     if ((provider.status === 1 || provider.status === 4) && provider.status_detail !== "overpaid") {
       return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "pending" } });
     }
-    // A closed order that still shows a payable amount may have received funds.
+    // The payable amount is not the amount received; selected closed orders need review.
     if (provider.status === 3) {
-      const received = gmpayDecimalUnits(provider.actual_amount, 6);
-      if (received === null || received === BigInt(0)) {
+      const payable = gmpayDecimalUnits(provider.actual_amount, 6);
+      if (payable === null || payable === BigInt(0)) {
         return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "closed" } });
       }
-      console.error(`Closed wallet top-up ${id} reports a payable amount and requires manual review`);
+      console.error(`Closed wallet top-up ${id} has a selected payment method and requires manual review`);
       return transaction.walletTopup.update({ where: { id }, data: { ...snapshot, status: "review" } });
     }
     if (provider.status !== 2 || provider.status_detail !== "paid" ||
@@ -117,6 +117,13 @@ export async function reconcileWalletTopup(id: string, validateProvider?: (provi
   if (order.status === "review") return order;
   const expected = { id, currency: "USD", amountMinor: order.amountMinor };
   const existing = await queryGmpayOrder(config, expected);
+  if (!existing && order.status === "creating" && order.isHidden && !validateProvider) {
+    await prisma.walletTopup.updateMany({
+      where: { id, status: "creating", isHidden: true },
+      data: { updatedAt: new Date() },
+    });
+    return order;
+  }
   if (!existing && (validateProvider || order.status !== "creating")) {
     throw new Error("GMPay top-up not found during reconciliation");
   }
@@ -127,33 +134,20 @@ export async function reconcileWalletTopup(id: string, validateProvider?: (provi
   return applyTopupState(id, provider);
 }
 
-export async function cancelWalletTopup(userId: number, id: string) {
+export async function hideWalletTopup(userId: number, id: string) {
   const identity = await prisma.walletTopup.findUnique({
     where: { id },
-    select: { id: true, userId: true, status: true, amountMinor: true },
+    select: { id: true, userId: true, status: true },
   });
   if (!identity) throw new PaidServiceError("Счёт пополнения не найден", 404);
   if (identity.userId !== userId) throw new PaidServiceError("Счёт пополнения не принадлежит этому пользователю", 403);
   if (identity.status === "paid") {
-    throw new PaidServiceError("Оплаченное пополнение отменить нельзя", 409);
+    throw new PaidServiceError("Оплаченное пополнение скрыть нельзя", 409);
   }
   if (identity.status === "review") {
     throw new PaidServiceError("Пополнение требует проверки администратором", 409);
   }
   if (identity.status === "closed") return identity;
-
-  const config = gmpayTestConfig();
-  if (config) {
-    const provider = await queryGmpayOrder(config, {
-      id,
-      currency: "USD",
-      amountMinor: identity.amountMinor,
-    });
-    if (provider?.status === 2) {
-      await reconcileWalletTopup(id);
-      throw new PaidServiceError("Пополнение уже оплачено или требует проверки администратором", 409);
-    }
-  }
 
   return prisma.$transaction(async (transaction) => {
     await transaction.$queryRaw`SELECT id FROM wallet_topups WHERE id = ${id} FOR UPDATE`;
@@ -162,7 +156,7 @@ export async function cancelWalletTopup(userId: number, id: string) {
       throw new PaidServiceError("Счёт пополнения не принадлежит этому пользователю", 403);
     }
     if (order.status === "paid") {
-      throw new PaidServiceError("Оплаченное пополнение отменить нельзя", 409);
+      throw new PaidServiceError("Оплаченное пополнение скрыть нельзя", 409);
     }
     if (order.status === "review") {
       throw new PaidServiceError("Пополнение требует проверки администратором", 409);
@@ -170,7 +164,7 @@ export async function cancelWalletTopup(userId: number, id: string) {
     if (order.status === "closed") return order;
     return transaction.walletTopup.update({
       where: { id },
-      data: { status: "closed" },
+      data: { isHidden: true },
     });
   }, { isolationLevel: "ReadCommitted" });
 }

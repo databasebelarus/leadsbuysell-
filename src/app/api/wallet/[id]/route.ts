@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser, unauthorized } from "@/lib/auth";
-import { GmpayGatewayError } from "@/lib/gmpay-test-gateway";
 import { PaidServiceError } from "@/lib/paid-service-orders";
-import { cancelWalletTopup } from "@/lib/test-wallet";
+import { hideWalletTopup } from "@/lib/test-wallet";
 
 export async function DELETE(
   _request: Request,
@@ -14,21 +13,18 @@ export async function DELETE(
 
   const { id } = await params;
   try {
-    const topup = await cancelWalletTopup(user.id, id);
+    const topup = await hideWalletTopup(user.id, id);
     return NextResponse.json({ id: topup.id, status: topup.status });
-  } catch (cancelError) {
-    if (cancelError instanceof PaidServiceError) {
+  } catch (hideError) {
+    if (hideError instanceof PaidServiceError) {
       return NextResponse.json(
-        { error: cancelError.message },
-        { status: cancelError.status },
+        { error: hideError.message },
+        { status: hideError.status },
       );
     }
-    if (cancelError instanceof GmpayGatewayError) {
-      return NextResponse.json({ error: cancelError.message }, { status: 503 });
-    }
-    console.error("Wallet top-up cancellation failed", cancelError);
+    console.error("Wallet top-up hiding failed", hideError);
     return NextResponse.json(
-      { error: "Не удалось отменить пополнение. Повторите попытку." },
+      { error: "Не удалось скрыть счёт. Повторите попытку." },
       { status: 503 },
     );
   }

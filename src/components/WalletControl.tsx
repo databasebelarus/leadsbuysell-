@@ -74,7 +74,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
   }
 
   async function cancelTopup(id: string, amountMinor: number) {
-    if (!confirm("Отменить счёт пополнения? Счёт будет закрыт, а средства списаны не будут.")) return;
+    if (!confirm("Скрыть счёт? В GMPay он останется действительным до истечения срока. Если по нему поступит оплата, сайт продолжит её отслеживать.")) return;
     setCancelingTopupId(id);
     setError("");
     try {
@@ -87,7 +87,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
         throw new Error(
           typeof data?.error === "string" && data.error
             ? data.error
-            : "Не удалось отменить пополнение",
+            : "Не удалось скрыть счёт",
         );
       }
       sessionStorage.removeItem(`test-wallet-topup-${amountMinor}`);
@@ -95,7 +95,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
       await load();
     } catch (cancelError) {
       await load();
-      setError(cancelError instanceof Error ? cancelError.message : "Не удалось отменить пополнение");
+      setError(cancelError instanceof Error ? cancelError.message : "Не удалось скрыть счёт");
     } finally {
       setCancelingTopupId(null);
     }
@@ -142,7 +142,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
                 disabled={busy || cancelingTopupId !== null}
                 onClick={() => void cancelTopup(order.id, order.amountMinor)}
               >
-                {cancelingTopupId === order.id ? "Отменяем…" : "Отменить счёт"}
+                {cancelingTopupId === order.id ? "Скрываем…" : "Скрыть счёт"}
               </button>
             )}
           </div>
