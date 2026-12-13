@@ -380,7 +380,7 @@ export default function AdminPage() {
 
   async function setUserBlocked(target: AdminUser) {
     const isBlocked = !target.isBlocked;
-    const action = isBlocked ? "Заблокировать" : "Разблокировать";
+    const action = isBlocked ? "Блок" : "Разблок";
     const details = isBlocked
       ? "Пользователь потеряет доступ к аккаунту, объявления останутся на сайте."
       : "Пользователь снова сможет войти в аккаунт.";
@@ -813,7 +813,7 @@ export default function AdminPage() {
                       </p>
                     </td>
                     <td className="px-3 py-3 align-top">
-                      <div className="flex flex-col items-start gap-1">
+                      <div className="flex flex-nowrap items-center gap-1">
                         <button
                           type="button"
                           className={`btn btn-sm whitespace-nowrap px-2 py-1 text-xs ${
@@ -828,8 +828,8 @@ export default function AdminPage() {
                           {updatingUserId === account.id
                             ? "Сохраняем…"
                             : account.isBlocked
-                              ? "Разблокировать"
-                              : "Заблокировать"}
+                              ? "Разблок"
+                              : "Блок"}
                         </button>
                         <button
                           type="button"
