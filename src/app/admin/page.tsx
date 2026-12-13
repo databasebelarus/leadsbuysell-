@@ -26,6 +26,8 @@ type Tab =
   | "telegram"
   | "reports";
 type AllListingsFilter = "all" | Listing["status"];
+type UserSortKey = "created" | "name" | "online" | "lastLogin" | "reports" | "listings";
+type SortDirection = "asc" | "desc";
 type AdminUser = {
   id: number;
   name: string;
@@ -80,6 +82,8 @@ export default function AdminPage() {
   const [usersTotal, setUsersTotal] = useState(0);
   const [usersPage, setUsersPage] = useState(0);
   const [userSearch, setUserSearch] = useState("");
+  const [userSort, setUserSort] = useState<UserSortKey>("created");
+  const [userSortDirection, setUserSortDirection] = useState<SortDirection>("desc");
   const [categoryName, setCategoryName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -94,6 +98,8 @@ export default function AdminPage() {
       limit: String(USERS_PAGE_SIZE),
       offset: String(usersPage * USERS_PAGE_SIZE),
       search: userSearch,
+      sort: userSort,
+      direction: userSortDirection,
     });
     try {
       const response = await fetch(`/api/admin/users?${params}`);
@@ -109,7 +115,17 @@ export default function AdminPage() {
         e instanceof Error ? e.message : "Не удалось загрузить пользователей",
       );
     }
-  }, [userSearch, usersPage]);
+  }, [userSearch, usersPage, userSort, userSortDirection]);
+
+  function changeUserSort(sort: Exclude<UserSortKey, "created"> | "created") {
+    if (userSort === sort) {
+      setUserSortDirection((direction) => direction === "asc" ? "desc" : "asc");
+    } else {
+      setUserSort(sort);
+      setUserSortDirection("asc");
+    }
+    setUsersPage(0);
+  }
 
   const reload = useCallback(async () => {
     const me = await fetchSessionUser();
@@ -698,24 +714,48 @@ export default function AdminPage() {
               Всего пользователей: {usersTotal}
             </p>
           </div>
-          <div className="card-surface overflow-x-auto">
-            <table className="w-full min-w-[1200px] text-left text-sm">
+          <div className="card-surface overflow-hidden">
+            <table className="w-full table-fixed text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--line)] text-[var(--muted)]">
-                  <th className="p-3 font-medium">Пользователь</th>
-                  <th className="p-3 font-medium">Регистрация</th>
-                  <th className="p-3 font-medium">Последний вход</th>
-                  <th className="p-3 font-medium">На сайте</th>
-                  <th className="p-3 font-medium">Email</th>
-                  <th className="p-3 text-center font-medium">Объявления</th>
-                  <th className="p-3 text-center font-medium">Жалобы</th>
-                  <th className="p-3 font-medium">Действие</th>
+                  <th className="w-[18%] px-3 py-3 align-top font-medium">
+                    <button type="button" onClick={() => changeUserSort("name")}>
+                      Пользователь
+                    </button>
+                  </th>
+                  <th className="w-[18%] px-3 py-3 align-top font-medium">Email</th>
+                  <th className="w-[8%] px-3 py-3 align-top font-medium">
+                    <button type="button" onClick={() => changeUserSort("online")}>
+                      На сайте
+                    </button>
+                  </th>
+                  <th className="w-[9%] px-3 py-3 align-top font-medium">
+                    <button type="button" onClick={() => changeUserSort("created")}>
+                      Регистрация
+                    </button>
+                  </th>
+                  <th className="w-[15%] px-3 py-3 align-top font-medium">
+                    <button type="button" onClick={() => changeUserSort("lastLogin")}>
+                      Последний вход
+                    </button>
+                  </th>
+                  <th className="w-[7%] px-3 py-3 align-top text-center font-medium">
+                    <button type="button" onClick={() => changeUserSort("listings")}>
+                      Объявления
+                    </button>
+                  </th>
+                  <th className="w-[9%] px-3 py-3 align-top text-center font-medium">
+                    <button type="button" onClick={() => changeUserSort("reports")}>
+                      Жалобы
+                    </button>
+                  </th>
+                  <th className="w-[16%] px-3 py-3 align-top font-medium">Действие</th>
                 </tr>
               </thead>
               <tbody>
                 {users.map((account) => (
                   <tr key={account.id} className="border-b border-[var(--line)] last:border-0">
-                    <td className="p-3">
+                    <td className="px-3 py-3 align-top">
                       <Link
                         href={`/admin/users/${account.id}`}
                         prefetch={true}
@@ -723,31 +763,20 @@ export default function AdminPage() {
                       >
                         {account.name}
                       </Link>
-                      <p className="text-xs text-[var(--muted)]">
-                        <Link
-                          href={`/admin/users/${account.id}`}
-                          prefetch={true}
-                          className="hover:underline"
-                        >
-                          {account.email}
-                        </Link>
+                    </td>
+                    <td className="px-3 py-3 align-top">
+                      <Link
+                        href={`/admin/users/${account.id}`}
+                        prefetch={true}
+                        className="break-all text-xs hover:underline"
+                      >
+                        {account.email}
+                      </Link>
+                      <p className={`mt-1 text-xs ${account.emailVerifiedAt ? "text-[var(--ok)]" : "text-[var(--danger)]"}`}>
+                        {account.emailVerifiedAt ? "Подтверждён" : "Не подтверждён"}
                       </p>
                     </td>
-                    <td className="p-3 whitespace-nowrap">{formatDate(account.createdAt)}</td>
-                    <td className="p-3">
-                      <p className="whitespace-nowrap">
-                        {account.lastLoginAt
-                          ? formatDateTime(account.lastLoginAt)
-                          : "Ещё не входил"}
-                      </p>
-                      <p className="text-xs text-[var(--muted)]">
-                        {account.lastLoginIp ?? "IP неизвестен"} ·{" "}
-                        {account.lastLoginCountry
-                          ? formatCountryCode(account.lastLoginCountry)
-                          : "страна неизвестна"}
-                      </p>
-                    </td>
-                    <td className="p-3 whitespace-nowrap">
+                    <td className="px-3 py-3 align-top whitespace-nowrap">
                       <span className="inline-flex items-center gap-2">
                         <span
                           className={`h-2 w-2 rounded-full ${
@@ -760,16 +789,31 @@ export default function AdminPage() {
                         {account.isOnline ? "Онлайн" : "Не в сети"}
                       </span>
                     </td>
-                    <td className="p-3">{account.emailVerifiedAt ? "Подтверждён" : "Не подтверждён"}</td>
-                    <td className="p-3 text-center">{account._count.listings}</td>
-                    <td className="p-3 text-center whitespace-nowrap">
+                    <td className="px-3 py-3 align-top whitespace-nowrap">{formatDate(account.createdAt)}</td>
+                    <td className="px-3 py-3 align-top">
+                      <p className="whitespace-nowrap">
+                        {account.lastLoginAt
+                          ? formatDateTime(account.lastLoginAt)
+                          : "Ещё не входил"}
+                      </p>
+                      <p className="break-words text-xs text-[var(--muted)]">
+                        IP: {account.lastLoginIp ?? "неизвестен"}
+                      </p>
+                      <p className="text-xs text-[var(--muted)]">
+                        {account.lastLoginCountry
+                          ? formatCountryCode(account.lastLoginCountry)
+                          : "страна неизвестна"}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3 align-top text-center">{account._count.listings}</td>
+                    <td className="px-3 py-3 align-top text-center whitespace-nowrap">
                       <p>Подал: {account._count.reportsFiled}</p>
                       <p className="text-xs text-[var(--muted)]">
                         На него: {account._count.reportsReceived}
                       </p>
                     </td>
-                    <td className="p-3">
-                      <div className="flex flex-nowrap items-center gap-1">
+                    <td className="px-3 py-3 align-top">
+                      <div className="flex flex-col items-start gap-1">
                         <button
                           type="button"
                           className={`btn btn-sm whitespace-nowrap px-2 py-1 text-xs ${

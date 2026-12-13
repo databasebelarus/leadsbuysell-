@@ -22,6 +22,18 @@ export async function GET(request: Request) {
       ? requestedOffset
       : 0;
   const search = searchParams.get("search")?.trim().slice(0, 100) ?? "";
+  const sortParam = searchParams.get("sort") ?? "created";
+  const directionParam = searchParams.get("direction") ?? "desc";
+  const sort =
+    sortParam === "name" ||
+    sortParam === "online" ||
+    sortParam === "lastLogin" ||
+    sortParam === "reports" ||
+    sortParam === "created" ||
+    sortParam === "listings"
+      ? sortParam
+      : "created";
+  const direction = directionParam === "asc" ? "asc" : "desc";
   const where = {
     role: "user" as const,
     ...(search
@@ -37,9 +49,9 @@ export async function GET(request: Request) {
   const [users, total] = await Promise.all([
     prisma.user.findMany({
       where,
-      orderBy: { createdAt: "desc" },
-      skip: offset,
-      take: limit,
+      orderBy: sort === "created"
+        ? { createdAt: direction === "asc" ? "asc" : "desc" }
+        : { id: "asc" },
       select: {
         id: true,
         name: true,
@@ -67,9 +79,35 @@ export async function GET(request: Request) {
     ...account,
     isOnline: lastActiveAt !== null && lastActiveAt.getTime() >= onlineAfter,
   }));
+  const sortMultiplier = direction === "asc" ? 1 : -1;
+  usersWithPresence.sort((left, right) => {
+    if (sort === "name") {
+      return left.name.localeCompare(right.name, "ru") * sortMultiplier;
+    }
+    if (sort === "online") {
+      return (Number(left.isOnline) - Number(right.isOnline)) * sortMultiplier;
+    }
+    if (sort === "lastLogin") {
+      const leftTime = left.lastLoginAt?.getTime() ?? 0;
+      const rightTime = right.lastLoginAt?.getTime() ?? 0;
+      return (leftTime - rightTime) * sortMultiplier;
+    }
+    if (sort === "reports") {
+      const leftReports =
+        left._count.reportsFiled + left._count.reportsReceived;
+      const rightReports =
+        right._count.reportsFiled + right._count.reportsReceived;
+      return (leftReports - rightReports) * sortMultiplier;
+    }
+    if (sort === "listings") {
+      return (left._count.listings - right._count.listings) * sortMultiplier;
+    }
+    return 0;
+  });
+  const pagedUsers = usersWithPresence.slice(offset, offset + limit);
 
   return NextResponse.json(
-    { users: usersWithPresence, total, limit, offset },
+    { users: pagedUsers, total, limit, offset },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
