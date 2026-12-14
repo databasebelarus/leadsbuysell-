@@ -14,7 +14,7 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
   process.env.GMPAY_TEST_PID = "100000000001";
   process.env.GMPAY_TEST_SECRET = "test-only-signing-key";
   const { prisma } = await import("../src/lib/prisma");
-  const { createWalletTopup, reconcileWalletTopup, hideWalletTopup, closeReviewedWalletTopup, processWalletTopups, purchaseWithWallet } = await import("../src/lib/test-wallet");
+  const { createWalletTopup, reconcileWalletTopup, hideWalletTopup, closeReviewedWalletTopup, creditReviewedWalletTopup, processWalletTopups, purchaseWithWallet } = await import("../src/lib/test-wallet");
   const { signGmpay } = await import("../src/lib/gmpay-signature");
   const { POST: webhook } = await import("../src/app/gmpay-test-webhook/route");
   const realFetch = globalThis.fetch;
@@ -308,6 +308,122 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     assert.equal(await prisma.walletTransaction.count({ where: { topupId: canceledId } }), 1);
     assert.equal((await notify(hiddenInvoice)).status, 200);
     assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 25);
+
+    const manualId = randomUUID();
+    await createWalletTopup(998100, manualId, 100);
+    await reconcileWalletTopup(manualId);
+    const manual = provider.get(manualId)!;
+    manual.status = 3;
+    manual.status_detail = "expired";
+    manual.expiration_time = Math.floor(Date.now() / 1000) - 60;
+    await reconcileWalletTopup(manualId);
+    const hash = "ab".repeat(32);
+    await assert.rejects(() => creditReviewedWalletTopup(manualId, 998002, "tron", "bad-hash"), /хеш/);
+    await assert.rejects(() => creditReviewedWalletTopup(manualId, 998002, "polygon", `0x${hash}`), /сеть/);
+    manual.status_detail = "partially_paid";
+    await assert.rejects(() => creditReviewedWalletTopup(manualId, 998002, "tron", hash), /отдельного решения/);
+    manual.status_detail = "expired";
+
+    let releaseCredit: (() => void) | undefined;
+    let startedCredit: (() => void) | undefined;
+    const creditStarted = new Promise<void>((resolve) => { startedCredit = resolve; });
+    const creditReleased = new Promise<void>((resolve) => { releaseCredit = resolve; });
+    onQuery = async (queriedId) => {
+      if (queriedId === manualId) {
+        startedCredit?.();
+        await creditReleased;
+      }
+    };
+    const interruptedCredit = creditReviewedWalletTopup(manualId, 998002, "tron", hash);
+    await creditStarted;
+    assert.equal((await notify(manual)).status, 200);
+    releaseCredit?.();
+    await assert.rejects(interruptedCredit, /состояние счёта изменилось/i);
+    onQuery = undefined;
+
+    const manualResults = await Promise.allSettled([
+      creditReviewedWalletTopup(manualId, 998002, "tron", `0x${hash.toUpperCase()}`),
+      creditReviewedWalletTopup(manualId, 998002, "tron", hash),
+    ]);
+    assert.equal(manualResults.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(manualResults.filter((result) => result.status === "rejected").length, 1);
+    const audit = await prisma.walletTopupManualCredit.findUniqueOrThrow({ where: { topupId: manualId } });
+    assert.equal(audit.adminUserId, 998002);
+    assert.equal(audit.network, "tron");
+    assert.equal(audit.transactionHash, hash);
+    assert.equal(audit.gatewayStatusDetail, "expired");
+    assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 125);
+    assert.equal(await prisma.walletTransaction.count({ where: { topupId: manualId } }), 1);
+    assert.equal((await notify(manual)).status, 200);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: manualId } })).status, "paid");
+    manual.status = 2;
+    manual.status_detail = "paid";
+    assert.equal((await notify(manual)).status, 200);
+    assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 125);
+
+    invoice.status = 3;
+    invoice.status_detail = "expired";
+    await assert.rejects(() => creditReviewedWalletTopup(id, 998002, "tron", "ef".repeat(32)), /уже было зачисление/);
+
+    const duplicateId = randomUUID();
+    await createWalletTopup(998001, duplicateId, 100);
+    await reconcileWalletTopup(duplicateId);
+    const duplicate = provider.get(duplicateId)!;
+    duplicate.status = 3;
+    duplicate.status_detail = "expired";
+    await reconcileWalletTopup(duplicateId);
+    await assert.rejects(() => creditReviewedWalletTopup(duplicateId, 998002, "tron", hash.toUpperCase()), /уже использован/);
+    assert.equal(await prisma.walletTransaction.count({ where: { topupId: duplicateId } }), 0);
+
+    const raceIds = [randomUUID(), randomUUID()];
+    for (const [index, raceId] of raceIds.entries()) {
+      await createWalletTopup(index === 0 ? 998100 : 998001, raceId, 100);
+      await reconcileWalletTopup(raceId);
+      const race = provider.get(raceId)!;
+      race.status = 3;
+      race.status_detail = "expired";
+      await reconcileWalletTopup(raceId);
+    }
+    const raceHash = "cd".repeat(32);
+    const raceResults = await Promise.allSettled(raceIds.map((raceId) =>
+      creditReviewedWalletTopup(raceId, 998002, "tron", raceHash),
+    ));
+    assert.equal(raceResults.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(raceResults.filter((result) => result.status === "rejected").length, 1);
+    const raceFailure = raceResults.find((result) => result.status === "rejected");
+    assert.ok(raceFailure && raceFailure.status === "rejected");
+    assert.match(String(raceFailure.reason), /уже использован/);
+    assert.equal(await prisma.walletTransaction.count({ where: { topupId: { in: raceIds } } }), 1);
+    assert.equal(await prisma.walletTopupManualCredit.count({ where: { topupId: { in: raceIds } } }), 1);
+
+    const evmIds = [randomUUID(), randomUUID()];
+    for (const evmId of evmIds) {
+      await createWalletTopup(998100, evmId, 100);
+      await reconcileWalletTopup(evmId);
+      const evmOrder = provider.get(evmId)!;
+      evmOrder.network = "ethereum";
+      evmOrder.status = 3;
+      evmOrder.status_detail = "expired";
+      await reconcileWalletTopup(evmId);
+    }
+    const evmHash = `0x${"ab".repeat(32)}`;
+    await creditReviewedWalletTopup(evmIds[0], 998002, "ethereum", evmHash.toUpperCase());
+    await assert.rejects(() => creditReviewedWalletTopup(evmIds[1], 998002, "ethereum", evmHash), /уже использован/);
+
+    const solanaIds = [randomUUID(), randomUUID()];
+    for (const solanaId of solanaIds) {
+      await createWalletTopup(998100, solanaId, 100);
+      await reconcileWalletTopup(solanaId);
+      const solanaOrder = provider.get(solanaId)!;
+      solanaOrder.network = "solana";
+      solanaOrder.status = 3;
+      solanaOrder.status_detail = "expired";
+      await reconcileWalletTopup(solanaId);
+    }
+    await assert.rejects(() => creditReviewedWalletTopup(solanaIds[0], 998002, "solana", "z".repeat(88)), /хеш/);
+    await creditReviewedWalletTopup(solanaIds[0], 998002, "solana", "A".repeat(87));
+    await creditReviewedWalletTopup(solanaIds[1], 998002, "solana", "a".repeat(87));
+    assert.equal(await prisma.walletTopupManualCredit.count({ where: { topupId: { in: solanaIds } } }), 2);
     await assert.rejects(() => prisma.user.delete({ where: { id: 998100 } }));
   } finally {
     globalThis.fetch = realFetch;

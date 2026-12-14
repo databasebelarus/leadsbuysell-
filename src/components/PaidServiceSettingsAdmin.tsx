@@ -24,6 +24,11 @@ export function PaidServiceSettingsAdmin() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [closingTopupId, setClosingTopupId] = useState<string | null>(null);
+  const [creditTopupId, setCreditTopupId] = useState<string | null>(null);
+  const [creditNetwork, setCreditNetwork] = useState("");
+  const [creditHash, setCreditHash] = useState("");
+  const [confirmedFullPayment, setConfirmedFullPayment] = useState(false);
+  const [confirmedHistoryChecked, setConfirmedHistoryChecked] = useState(false);
   const [message, setMessage] = useState("");
   const [topupMessage, setTopupMessage] = useState("");
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -103,6 +108,42 @@ export function PaidServiceSettingsAdmin() {
       setTopupMessage("Счёт закрыт на сайте");
     } catch (error) {
       setTopupMessage(error instanceof Error ? error.message : "Не удалось закрыть счёт");
+    } finally {
+      setClosingTopupId(null);
+    }
+  }
+
+  function openCredit(id: string) {
+    setCreditTopupId(id);
+    setCreditNetwork("");
+    setCreditHash("");
+    setConfirmedFullPayment(false);
+    setConfirmedHistoryChecked(false);
+    setTopupMessage("");
+  }
+
+  async function creditTopup(topup: { id: string; userId: number; amountMinor: number }) {
+    if (!confirm(`Зачислить ${formatServicePrice(topup.amountMinor)} USD пользователю #${topup.userId} по счёту ${topup.id}? Это действие изменит баланс.`)) return;
+    setClosingTopupId(topup.id);
+    setTopupMessage("");
+    try {
+      const response = await fetch(`/api/admin/wallet-topups/${encodeURIComponent(topup.id)}/credit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          network: creditNetwork,
+          transactionHash: creditHash,
+          confirmedFullPayment,
+          confirmedHistoryChecked,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось зачислить платёж");
+      setTopups((current) => current.filter((item) => item.id !== topup.id));
+      setCreditTopupId(null);
+      setTopupMessage("Платёж зачислен на баланс пользователя");
+    } catch (error) {
+      setTopupMessage(error instanceof Error ? error.message : "Не удалось зачислить платёж");
     } finally {
       setClosingTopupId(null);
     }
@@ -193,11 +234,50 @@ export function PaidServiceSettingsAdmin() {
             <p>{formatServicePrice(topup.amountMinor)} USD · пользователь #{topup.userId}</p>
             <p>Счёт: {topup.id}</p>
             <p>{topup.status === "review" ? "Требует проверки" : topup.status === "creating" ? "Счёт создаётся" : "Ожидает оплаты"}</p>
-            {topup.status === "review" && (
-              <button type="button" className="btn btn-sm btn-secondary mt-2" disabled={closingTopupId !== null} onClick={() => void closeTopup(topup.id)}>
-                {closingTopupId === topup.id ? "Проверяем…" : "Проверить и закрыть"}
-              </button>
-            )}
+            {topup.status === "review" && <>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="btn btn-sm btn-secondary" disabled={closingTopupId !== null} onClick={() => void closeTopup(topup.id)}>
+                  Проверить и закрыть
+                </button>
+                <button type="button" className="btn btn-sm btn-secondary" disabled={closingTopupId !== null} onClick={() => openCredit(topup.id)}>
+                  Проверить и зачислить
+                </button>
+              </div>
+              {creditTopupId === topup.id && (
+                <div className="mt-3 space-y-3 rounded-xl border border-[var(--line)] p-3">
+                  <p>Проверьте перевод в GMPay и блокчейне. Сумма одного указанного перевода должна точно совпадать с суммой к оплате в GMPay. Частичную оплату и переплату этой кнопкой не зачисляйте.</p>
+                  <label className="field">
+                    <span>Сеть перевода</span>
+                    <select value={creditNetwork} onChange={(event) => setCreditNetwork(event.target.value)} disabled={closingTopupId !== null} className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3">
+                      <option value="">Выберите сеть</option>
+                      <option value="tron">TRON</option>
+                      <option value="bsc">BSC</option>
+                      <option value="polygon">Polygon</option>
+                      <option value="ethereum">Ethereum</option>
+                      <option value="solana">Solana</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Хеш перевода</span>
+                    <input type="text" value={creditHash} onChange={(event) => setCreditHash(event.target.value)} disabled={closingTopupId !== null} maxLength={128} className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" checked={confirmedFullPayment} onChange={(event) => setConfirmedFullPayment(event.target.checked)} disabled={closingTopupId !== null} />
+                    <span>Я проверил сеть, адрес, подтверждения и то, что этот перевод точно соответствует сумме счёта и принадлежит пользователю.</span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" checked={confirmedHistoryChecked} onChange={(event) => setConfirmedHistoryChecked(event.target.checked)} disabled={closingTopupId !== null} />
+                    <span>Я проверил историю в GMPay и на сайте: этот перевод ранее не был зачислен по другому счёту. Автоматические зачисления сайт по хешу не проверяет.</span>
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-sm btn-primary" disabled={closingTopupId !== null || !creditNetwork || !creditHash.trim() || !confirmedFullPayment || !confirmedHistoryChecked} onClick={() => void creditTopup(topup)}>
+                      {closingTopupId === topup.id ? "Зачисляем…" : `Зачислить ${formatServicePrice(topup.amountMinor)} USD`}
+                    </button>
+                    <button type="button" className="btn btn-sm btn-secondary" disabled={closingTopupId !== null} onClick={() => setCreditTopupId(null)}>Отмена</button>
+                  </div>
+                </div>
+              )}
+            </>}
           </div>
         ))}
       </div>

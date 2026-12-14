@@ -120,6 +120,7 @@ model WalletTopup {
   wallet             Wallet                     @relation(fields: [userId], references: [userId], onDelete: Restrict)
   transaction        WalletTransaction?
   reviewClosures     WalletTopupReviewClosure[]
+  manualCredit       WalletTopupManualCredit?
 
   @@index([userId, createdAt], map: "wallet_topups_user_id_created_at_idx")
   @@index([status, updatedAt], map: "wallet_topups_status_updated_at_idx")
@@ -138,6 +139,24 @@ model WalletTopupReviewClosure {
 
   @@index([topupId], map: "wallet_topup_review_closures_topup_id_idx")
   @@map("wallet_topup_review_closures")
+}
+
+model WalletTopupManualCredit {
+  id                    String      @id @db.VarChar(36)
+  topupId               String      @unique(map: "wallet_topup_manual_credits_topup_id_key") @map("topup_id") @db.VarChar(36)
+  adminUserId           Int         @map("admin_user_id")
+  network               String      @db.VarChar(20)
+  transactionHash       String      @map("transaction_hash") @db.VarChar(128)
+  transactionKey        String      @unique(map: "wallet_topup_manual_credits_transaction_key_key") @map("transaction_key") @db.Char(64)
+  gatewayTradeId        String      @map("gateway_trade_id") @db.VarChar(20)
+  gatewayStatus         Int         @map("gateway_status")
+  gatewayStatusDetail   String?     @map("gateway_status_detail") @db.VarChar(32)
+  gatewayPaymentAmount  String      @map("gateway_payment_amount") @db.VarChar(40)
+  gatewayReceiveAddress String      @map("gateway_receive_address") @db.VarChar(128)
+  createdAt             DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  topup                 WalletTopup @relation(fields: [topupId], references: [id], onDelete: Restrict)
+
+  @@map("wallet_topup_manual_credits")
 }
 
 model WalletTransaction {

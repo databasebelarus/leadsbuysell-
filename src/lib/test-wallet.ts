@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import type { PaidService, Prisma, WalletTopup } from "@/generated/prisma/client";
+import { createHash, randomUUID } from "node:crypto";
+import { Prisma, type PaidService, type WalletTopup } from "@/generated/prisma/client";
 import { createGmpayOrder, gmpayTestConfig, queryGmpayOrder, type GatewayOrder } from "@/lib/gmpay-test-gateway";
 import { gmpayDecimalUnits, sameGmpayAmount } from "@/lib/gmpay-signature";
 import { hasPlacementTime, newPlacementPeriod } from "@/lib/paid-placement";
@@ -82,6 +82,9 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
       });
     }
     if (order.status === "paid") {
+      const manualCredit = await transaction.walletTopupManualCredit.findUnique({ where: { topupId: id } });
+      if (manualCredit && provider.status === manualCredit.gatewayStatus &&
+          (provider.status_detail ?? null) === manualCredit.gatewayStatusDetail) return order;
       if (provider.status !== 2 || provider.status_detail !== "paid") {
         console.error(`Previously credited wallet top-up ${id} changed state and requires manual review`);
         return transaction.walletTopup.update({ where: { id }, data: { status: "review" } });
@@ -202,6 +205,100 @@ export async function closeReviewedWalletTopup(id: string, adminUserId: number) 
       where: { id }, data: { status: "closed", reviewClosedAt: now, reviewCheckedAt: now },
     });
   }, { isolationLevel: "ReadCommitted" });
+}
+
+function normalizeManualPaymentHash(network: string, value: string) {
+  const hash = value.trim();
+  if (network === "tron" && /^(?:0x)?[0-9a-f]{64}$/i.test(hash)) {
+    return hash.replace(/^0x/i, "").toLowerCase();
+  }
+  if (["ethereum", "bsc", "polygon"].includes(network) && /^0x[0-9a-f]{64}$/i.test(hash)) {
+    return hash.toLowerCase();
+  }
+  if (network === "solana" && /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(hash)) {
+    const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    let value = BigInt(0);
+    for (const character of hash) value = value * BigInt(58) + BigInt(alphabet.indexOf(character));
+    let byteLength = hash.match(/^1*/)?.[0].length ?? 0;
+    while (value > BigInt(0)) {
+      byteLength++;
+      value >>= BigInt(8);
+    }
+    if (byteLength === 64) return hash;
+  }
+  throw new PaidServiceError("Некорректный хеш перевода для выбранной сети", 400);
+}
+
+export async function creditReviewedWalletTopup(
+  id: string, adminUserId: number, network: string, transactionHash: string,
+) {
+  const hash = normalizeManualPaymentHash(network, transactionHash);
+  const transactionKey = createHash("sha256").update(`${network}\0${hash}`).digest("hex");
+  const order = await prisma.walletTopup.findUnique({ where: { id } });
+  if (!order) throw new PaidServiceError("Счёт пополнения не найден", 404);
+  if (order.status !== "review") throw new PaidServiceError("Счёт больше не ожидает проверки", 409);
+
+  const config = gmpayTestConfig();
+  if (!config) throw new PaidServiceError("Проверка GMPay недоступна", 503);
+  const provider = await queryGmpayOrder(config, { id, currency: "USD", amountMinor: order.amountMinor });
+  if (!provider || !order.tradeId || !sameSnapshot(order, provider) ||
+      provider.network !== network || provider.token !== "USDT" ||
+      !provider.receive_address || !provider.actual_amount) {
+    throw new PaidServiceError("Данные GMPay или сеть не совпадают со счётом; требуется проверка", 409);
+  }
+  if (["partially_paid", "confirming", "overpaid", "refunded"].includes(provider.status_detail ?? "")) {
+    throw new PaidServiceError("Статус GMPay требует отдельного решения; ручное зачисление недоступно", 409);
+  }
+
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const wallet = await lockWallet(transaction, order.userId);
+      await transaction.$queryRaw`SELECT id FROM wallet_topups WHERE id = ${id} FOR UPDATE`;
+      const current = await transaction.walletTopup.findUniqueOrThrow({ where: { id } });
+      if (current.status !== "review" || current.reviewEventVersion !== order.reviewEventVersion ||
+          current.userId !== order.userId || current.amountMinor !== order.amountMinor ||
+          !current.tradeId || !sameSnapshot(current, provider)) {
+        throw new PaidServiceError("Состояние счёта изменилось. Проверьте его заново", 409);
+      }
+      if (current.paidAt || await transaction.walletTransaction.findUnique({ where: { topupId: id } })) {
+        throw new PaidServiceError("По этому счёту уже было зачисление", 409);
+      }
+      if (await transaction.walletTopupManualCredit.findUnique({ where: { transactionKey } })) {
+        throw new PaidServiceError("Этот перевод уже использован для ручного зачисления", 409);
+      }
+      if (current.amountMinor <= 0 || current.amountMinor > 100_000_000 ||
+          wallet.balanceMinor < 0 || wallet.balanceMinor > MAX_BALANCE_MINOR - current.amountMinor) {
+        throw new PaidServiceError("Невозможно зачислить эту сумму на баланс", 409);
+      }
+      const now = new Date();
+      const balanceMinor = wallet.balanceMinor + current.amountMinor;
+      await transaction.walletTopupManualCredit.create({
+        data: {
+          id: randomUUID(), topupId: id, adminUserId, network, transactionHash: hash, transactionKey,
+          gatewayTradeId: provider.trade_id, gatewayStatus: provider.status,
+          gatewayStatusDetail: provider.status_detail ?? null,
+          gatewayPaymentAmount: provider.actual_amount, gatewayReceiveAddress: provider.receive_address,
+          createdAt: now,
+        },
+      });
+      await transaction.wallet.update({ where: { userId: current.userId }, data: { balanceMinor } });
+      await transaction.walletTransaction.create({
+        data: {
+          id: randomUUID(), topupId: id, userId: current.userId, kind: "topup",
+          amountMinor: current.amountMinor, balanceAfterMinor: balanceMinor, createdAt: now,
+        },
+      });
+      return transaction.walletTopup.update({
+        where: { id }, data: { status: "paid", paidAt: now, paymentEvidence: true },
+      });
+    }, { isolationLevel: "ReadCommitted" });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" &&
+        await prisma.walletTopupManualCredit.findUnique({ where: { transactionKey } })) {
+      throw new PaidServiceError("Этот перевод уже использован для ручного зачисления", 409);
+    }
+    throw error;
+  }
 }
 
 export async function recordReviewedTopupNotification(
