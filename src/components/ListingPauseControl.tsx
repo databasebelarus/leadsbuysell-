@@ -1,31 +1,58 @@
 "use client";
 
 import { useState } from "react";
+import { isPlacementConfirmation, type PlacementConfirmation } from "@/lib/paid-placement";
+
+const placementWarning =
+  "При снятии объявления рекламное размещение прекратится. Оставшееся оплаченное время будет потеряно и не восстановится при возобновлении публикации. Для нового показа потребуется повторное размещение. Продолжить?";
 
 export function ListingPauseControl({
   listingId,
   isPaused,
+  placementActive,
+  placement,
   onChanged,
 }: {
   listingId: number;
   isPaused: boolean;
+  placementActive: boolean;
+  placement: PlacementConfirmation;
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function togglePause() {
+    let confirmation: PlacementConfirmation | undefined;
+    if (!isPaused && placementActive) {
+      if (!confirm(placementWarning)) return;
+      confirmation = placement;
+    }
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/listings/${listingId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isPaused: !isPaused }),
-      });
-      const data = await response.json();
+      const send = async (confirmed?: PlacementConfirmation) => {
+        const response = await fetch(`/api/listings/${listingId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isPaused: !isPaused, cancelPlacementConfirmation: confirmed }),
+        });
+        return { response, data: await response.json() };
+      };
+      let { response, data } = await send(confirmation);
+      if (response.status === 409 && data.code === "PLACEMENT_CONFIRMATION_REQUIRED") {
+        if (!isPlacementConfirmation(data.placement)) {
+          throw new Error("Не удалось проверить рекламное размещение. Обновите страницу.");
+        }
+        if (!confirm(placementWarning)) {
+          onChanged();
+          return;
+        }
+        ({ response, data } = await send(data.placement));
+      }
       if (!response.ok) {
         setError(data.error || "Не удалось изменить публикацию");
+        if (data.code === "PLACEMENT_CONFIRMATION_REQUIRED") onChanged();
         return;
       }
       onChanged();

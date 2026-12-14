@@ -6,6 +6,7 @@ import {
 } from "@/lib/paid-service-pricing";
 import { prisma } from "@/lib/prisma";
 import { countActivePlacements } from "@/lib/paid-placement-slots";
+import { DEFAULT_PLACEMENT_DURATION_DAYS, parsePlacementDuration } from "@/lib/paid-placement";
 
 const MAX_PLACEMENT_SLOTS = 100;
 
@@ -50,6 +51,7 @@ export async function GET() {
     placementPrice: settings?.placementPriceMinor == null ? "" : formatServicePrice(settings.placementPriceMinor),
     bumpPrice: settings?.bumpPriceMinor == null ? "" : formatServicePrice(settings.bumpPriceMinor),
     placementSlots: settings?.placementSlots == null ? "" : String(settings.placementSlots),
+    placementDurationDays: String(settings?.placementDurationDays ?? DEFAULT_PLACEMENT_DURATION_DAYS),
     walletTopupsEnabled: settings?.walletTopupsEnabled ?? true,
     usedSlots,
     orders,
@@ -64,7 +66,7 @@ export async function PUT(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || !("currency" in body) ||
       !("placementPrice" in body) || !("bumpPrice" in body) ||
-      !("placementSlots" in body) || !("walletTopupsEnabled" in body) ||
+      !("placementSlots" in body) || !("placementDurationDays" in body) || !("walletTopupsEnabled" in body) ||
       body.currency !== "USD" || typeof body.walletTopupsEnabled !== "boolean") {
     return badRequest("Пока поддерживаются только цены в USD");
   }
@@ -77,6 +79,10 @@ export async function PUT(request: Request) {
   if (placementSlots === undefined) {
     return badRequest("Количество мест — целое число от 1 до 100 или пустое поле");
   }
+  const placementDurationDays = parsePlacementDuration(body.placementDurationDays);
+  if (placementDurationDays === undefined) {
+    return badRequest("Срок размещения — целое число от 1 до 365 дней");
+  }
   await prisma.paidServiceSettings.upsert({
     where: { id: 1 },
     create: {
@@ -85,6 +91,7 @@ export async function PUT(request: Request) {
       placementPriceMinor,
       bumpPriceMinor,
       placementSlots,
+      placementDurationDays,
       walletTopupsEnabled: body.walletTopupsEnabled,
     },
     update: {
@@ -92,6 +99,7 @@ export async function PUT(request: Request) {
       placementPriceMinor,
       bumpPriceMinor,
       placementSlots,
+      placementDurationDays,
       walletTopupsEnabled: body.walletTopupsEnabled,
     },
   });

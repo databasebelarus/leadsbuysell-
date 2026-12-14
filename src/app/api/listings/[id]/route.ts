@@ -5,7 +5,7 @@ import { listingPauseSchema, listingSchema } from "@/lib/validations";
 import { listingPublicInclude, serializeListing } from "@/lib/listings";
 import { notifyListingIndexNow } from "@/lib/indexnow";
 import { lockListing } from "@/lib/paid-service-locking";
-import { transitionPlacementPeriod } from "@/lib/paid-placement";
+import { hasPlacementTime, transitionPlacementPeriod } from "@/lib/paid-placement";
 
 export async function GET(
   _request: Request,
@@ -74,11 +74,33 @@ export async function PATCH(
     if (existing.status !== "approved") {
       return { error: badRequest("Временно снять или возобновить можно только опубликованное объявление") };
     }
+    const now = new Date();
+    const isStopping = parsed.data.isPaused && !existing.isPaused;
+    const hasPlacement = isStopping && (existing.isPaidPlacement || hasPlacementTime(existing, now));
+    if (hasPlacement) {
+      const placement = {
+        isPaidPlacement: existing.isPaidPlacement,
+        paidPlacementUntil: existing.paidPlacementUntil?.toISOString() ?? null,
+        paidPlacementPausedAt: existing.paidPlacementPausedAt?.toISOString() ?? null,
+      };
+      const confirmed = parsed.data.cancelPlacementConfirmation;
+      if (!confirmed || confirmed.isPaidPlacement !== placement.isPaidPlacement ||
+          confirmed.paidPlacementUntil !== placement.paidPlacementUntil ||
+          confirmed.paidPlacementPausedAt !== placement.paidPlacementPausedAt) {
+        return { error: NextResponse.json({
+          error: "Подтвердите прекращение рекламного размещения",
+          code: "PLACEMENT_CONFIRMATION_REQUIRED",
+          placement,
+        }, { status: 409 }) };
+      }
+    }
     await transaction.listing.update({
       where: { id: listingId },
       data: {
         isPaused: parsed.data.isPaused,
-        ...transitionPlacementPeriod(existing, !parsed.data.isPaused, new Date()),
+        ...(hasPlacement
+          ? { isPaidPlacement: false, paidPlacementUntil: null, paidPlacementPausedAt: null }
+          : transitionPlacementPeriod(existing, !parsed.data.isPaused, now)),
       },
     });
     return { existing };

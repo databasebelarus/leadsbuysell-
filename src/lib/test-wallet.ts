@@ -442,6 +442,7 @@ export async function processWalletTopups() {
 
 export async function purchaseWithWallet(
   userId: number, id: string, listingId: number, service: PaidService, amountMinor: number,
+  expectedPlacementDurationDays?: number,
 ) {
   if (!gmpayTestConfig()) throw new PaidServiceError("Тестовая оплата пока недоступна", 503);
   return prisma.$transaction(async (transaction) => {
@@ -449,7 +450,8 @@ export async function purchaseWithWallet(
     const previous = await transaction.walletTransaction.findUnique({ where: { id } });
     if (previous) {
       if (previous.userId !== userId || previous.kind !== service ||
-          previous.listingId !== listingId || previous.amountMinor !== -amountMinor) {
+          previous.listingId !== listingId || previous.amountMinor !== -amountMinor ||
+          (service === "placement" && previous.placementDurationDays !== expectedPlacementDurationDays)) {
         throw new PaidServiceError("Идентификатор покупки уже используется", 409);
       }
       return previous;
@@ -484,17 +486,23 @@ export async function purchaseWithWallet(
       throw new PaidServiceError("Услуга недоступна: администратор должен установить цену в USD", 409);
     }
     if (price !== amountMinor) throw new PaidServiceError("Цена изменилась. Обновите страницу", 409);
+    if (service === "placement" && settings.placementDurationDays !== expectedPlacementDurationDays) {
+      throw new PaidServiceError("Срок размещения изменился. Обновите страницу и проверьте условия", 409);
+    }
     if (wallet.balanceMinor < price) throw new PaidServiceError("Недостаточно средств. Пополните кошелёк", 402);
     const balanceMinor = wallet.balanceMinor - price;
     await transaction.wallet.update({ where: { userId }, data: { balanceMinor } });
     await transaction.listing.update({
       where: { id: listingId },
       data: service === "placement"
-        ? newPlacementPeriod(now, true)
+        ? newPlacementPeriod(now, true, settings.placementDurationDays)
         : { sortAt: now, lastRefreshedAt: now, bumpedAt: now },
     });
     return transaction.walletTransaction.create({
-      data: { id, userId, kind: service, listingId, amountMinor: -price, balanceAfterMinor: balanceMinor },
+      data: {
+        id, userId, kind: service, listingId, amountMinor: -price, balanceAfterMinor: balanceMinor,
+        placementDurationDays: service === "placement" ? settings.placementDurationDays : null,
+      },
     });
   }, { isolationLevel: "ReadCommitted" });
 }

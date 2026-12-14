@@ -6,6 +6,7 @@ import { PaidServiceError } from "@/lib/paid-service-orders";
 import { placementSlotsLeft } from "@/lib/paid-placement-slots";
 import { prisma } from "@/lib/prisma";
 import { purchaseWithWallet } from "@/lib/test-wallet";
+import { DEFAULT_PLACEMENT_DURATION_DAYS, MAX_PLACEMENT_DURATION_DAYS } from "@/lib/paid-placement";
 
 const requestSchema = z.object({
   listingId: z.number().int().positive(),
@@ -13,6 +14,9 @@ const requestSchema = z.object({
   service: z.enum(["placement", "bump"]),
   currency: z.literal("USD"),
   amountMinor: z.number().int().positive().max(100_000_000),
+  placementDurationDays: z.number().int().min(1).max(MAX_PLACEMENT_DURATION_DAYS).optional(),
+}).refine((value) => value.service !== "placement" || value.placementDurationDays !== undefined, {
+  message: "Обновите страницу и проверьте срок размещения",
 });
 
 export async function GET() {
@@ -40,6 +44,7 @@ export async function GET() {
     placementPriceMinor: settings?.placementPriceMinor ?? null,
     bumpPriceMinor: settings?.bumpPriceMinor ?? null,
     placementSlotsLeft: slotsLeft,
+    placementDurationDays: settings?.placementDurationDays ?? DEFAULT_PLACEMENT_DURATION_DAYS,
     orders,
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
@@ -50,8 +55,8 @@ export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return badRequest("Проверьте данные заказа");
   try {
-    const { id, listingId, service, amountMinor } = parsed.data;
-    const transaction = await purchaseWithWallet(user!.id, id, listingId, service, amountMinor);
+    const { id, listingId, service, amountMinor, placementDurationDays } = parsed.data;
+    const transaction = await purchaseWithWallet(user!.id, id, listingId, service, amountMinor, placementDurationDays);
     return NextResponse.json({ id: transaction.id, balanceMinor: transaction.balanceAfterMinor });
   } catch (err) {
     if (err instanceof PaidServiceError) {

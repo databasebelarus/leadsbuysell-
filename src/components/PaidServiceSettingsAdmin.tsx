@@ -18,6 +18,7 @@ export function PaidServiceSettingsAdmin() {
   const [placementPrice, setPlacementPrice] = useState("");
   const [bumpPrice, setBumpPrice] = useState("");
   const [placementSlots, setPlacementSlots] = useState("");
+  const [placementDurationDays, setPlacementDurationDays] = useState("");
   const [usedSlots, setUsedSlots] = useState(0);
   const [walletTopupsEnabled, setWalletTopupsEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -46,6 +47,7 @@ export function PaidServiceSettingsAdmin() {
           setPlacementPrice(data.placementPrice);
           setBumpPrice(data.bumpPrice);
           setPlacementSlots(data.placementSlots ?? "");
+          setPlacementDurationDays(data.placementDurationDays);
           setUsedSlots(typeof data.usedSlots === "number" ? data.usedSlots : 0);
           setWalletTopupsEnabled(data.walletTopupsEnabled !== false);
           setOrders(data.orders);
@@ -74,6 +76,7 @@ export function PaidServiceSettingsAdmin() {
           placementPrice,
           bumpPrice,
           placementSlots,
+          placementDurationDays,
           walletTopupsEnabled,
         }),
       });
@@ -173,9 +176,14 @@ export function PaidServiceSettingsAdmin() {
       </label>
       {currency !== "USD" && <p className="text-sm">При выборе USD введите цены заново: автоматической конвертации нет.</p>}
       <label className="field">
-        <span>Размещение на главной на 10 дней</span>
+        <span>Цена размещения на главной</span>
         <input type="text" inputMode="decimal" value={placementPrice} onChange={(event) => setPlacementPrice(event.target.value)} disabled={loading || saving} placeholder="Например, 10.00" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
       </label>
+      <label className="field">
+        <span>Срок рекламного размещения, дней</span>
+        <input type="number" min="1" max="365" step="1" value={placementDurationDays} onChange={(event) => setPlacementDurationDays(event.target.value)} disabled={loading || saving} className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
+      </label>
+      <p className="text-sm text-[var(--muted)]">От 1 до 365 дней. Новый срок применяется только к новым покупкам.</p>
       <label className="field">
         <span>Платный UP</span>
         <input type="text" inputMode="decimal" value={bumpPrice} onChange={(event) => setBumpPrice(event.target.value)} disabled={loading || saving} placeholder="Например, 1.00" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
@@ -203,7 +211,8 @@ export function PaidServiceSettingsAdmin() {
         Пустое поле — без ограничения. Сейчас занято мест: {usedSlots}
         {placementSlots !== "" && ` из ${placementSlots}`}. Место занимают объявления,
         размещённые администратором вручную, и объявления с неистёкшим оплаченным сроком,
-        включая временно снятые с публикации, а также незавершённые счета.
+        включая размещения на модерации и приостановленные по прежним правилам,
+        а также незавершённые счета.
       </p>
       {message && <p role="status" className="text-sm">{message}</p>}
       <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={!loaded || loading || saving}>

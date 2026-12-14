@@ -78,9 +78,21 @@ export default function DashboardPage() {
   }, [reload]);
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const currentTime = Date.now();
+    const expiries = listings
+      .filter((listing) => !listing.isPaidPlacement && listing.paidPlacementUntil && !listing.paidPlacementPausedAt)
+      .map((listing) => new Date(listing.paidPlacementUntil!).getTime())
+      .filter((time) => Number.isFinite(time) && time > currentTime);
+    if (!expiries.length) return;
+    const delay = Math.min(2_147_483_647, Math.min(...expiries) - currentTime + 1000);
+    const timer = setTimeout(() => void reload(), delay);
+    return () => clearTimeout(timer);
+  }, [listings, reload]);
 
   useEffect(() => {
     if (editing && isListingFormOpen) {
@@ -133,6 +145,11 @@ export default function DashboardPage() {
   }
 
   function renderListing(listing: Listing) {
+    const placementActive = Boolean(listing.isPaidPlacement || (
+      listing.paidPlacementUntil &&
+      new Date(listing.paidPlacementUntil).getTime() >
+        (listing.paidPlacementPausedAt ? new Date(listing.paidPlacementPausedAt).getTime() : (now ?? 0))
+    ));
     return (
       <article key={listing.id} className="card-surface space-y-3 p-4">
         <div className="flex flex-wrap items-start gap-2">
@@ -216,6 +233,12 @@ export default function DashboardPage() {
           <ListingPauseControl
             listingId={listing.id}
             isPaused={listing.isPaused}
+            placementActive={placementActive}
+            placement={{
+              isPaidPlacement: listing.isPaidPlacement,
+              paidPlacementUntil: listing.paidPlacementUntil ?? null,
+              paidPlacementPausedAt: listing.paidPlacementPausedAt ?? null,
+            }}
             onChanged={() => void reload()}
           />
         )}
@@ -223,11 +246,11 @@ export default function DashboardPage() {
           <PaidServiceControl
             listingId={listing.id}
             active={listing.status === "approved" && !listing.isPaused}
-            placementActive={Boolean(listing.isPaidPlacement || (
-              listing.paidPlacementUntil &&
-              new Date(listing.paidPlacementUntil).getTime() >
-                (listing.paidPlacementPausedAt ? new Date(listing.paidPlacementPausedAt).getTime() : (now ?? 0))
-            ))}
+            placementActive={placementActive}
+            placementUntil={listing.paidPlacementUntil ?? null}
+            placementPausedAt={listing.paidPlacementPausedAt ?? null}
+            isAdminPlacement={listing.isPaidPlacement}
+            now={now}
             offer={paidOffer}
             onChanged={() => void reload()}
           />

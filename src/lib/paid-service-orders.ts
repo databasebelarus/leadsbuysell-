@@ -54,7 +54,7 @@ export async function reservePaidService(
       throw new PaidServiceError("Цена изменилась. Обновите страницу и проверьте новую цену", 409);
     }
     const order = await transaction.paidServiceOrder.create({
-      data: { id: randomUUID(), userId, listingId, service, currency: settings.currency, amountMinor },
+      data: { id: randomUUID(), userId, listingId, service, currency: settings.currency, amountMinor, placementDurationDays: settings.placementDurationDays },
     });
     await transaction.paidServiceReservation.create({ data: { listingId, service, orderId: order.id } });
     return order;
@@ -120,7 +120,7 @@ async function applyProviderState(orderId: string, provider: GatewayOrder): Prom
     const visible = listing.status === "approved" && !listing.isPaused;
     if (order.service === "placement") {
       await transaction.listing.update({
-        where: { id: listing.id }, data: newPlacementPeriod(now, visible),
+        where: { id: listing.id }, data: newPlacementPeriod(now, visible, order.placementDurationDays),
       });
     } else if (visible) {
       await transaction.listing.update({

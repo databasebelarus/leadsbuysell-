@@ -166,6 +166,7 @@ model WalletTransaction {
   amountMinor       Int                   @map("amount_minor")
   balanceAfterMinor Int                   @map("balance_after_minor")
   listingId         Int?                  @map("listing_id")
+  placementDurationDays Int?              @map("placement_duration_days")
   topupId           String?               @unique(map: "wallet_transactions_topup_id_key") @map("topup_id") @db.VarChar(36)
   createdAt         DateTime              @default(now()) @map("created_at") @db.DateTime(3)
   wallet            Wallet                @relation(fields: [userId], references: [userId], onDelete: Restrict)
@@ -264,6 +265,7 @@ model PaidServiceSettings {
   placementPriceMinor Int?     @map("placement_price_minor")
   bumpPriceMinor      Int?     @map("bump_price_minor")
   placementSlots      Int?     @map("placement_slots")
+  placementDurationDays Int    @default(10) @map("placement_duration_days")
   walletTopupsEnabled Boolean  @default(true) @map("wallet_topups_enabled")
   updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
 
@@ -278,6 +280,7 @@ model PaidServiceOrder {
   status         PaidServiceOrderStatus @default(creating)
   currency       String                 @db.VarChar(3)
   amountMinor    Int                    @map("amount_minor")
+  placementDurationDays Int             @default(10) @map("placement_duration_days")
   tradeId        String?                @unique(map: "paid_service_orders_trade_id_key") @map("trade_id") @db.VarChar(128)
   actualAmount   String?                @map("actual_amount") @db.VarChar(40)
   receiveAddress String?                @map("receive_address") @db.VarChar(128)

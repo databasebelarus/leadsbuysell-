@@ -63,8 +63,8 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
   }
   try {
     await prisma.paidServiceSettings.upsert({
-      where: { id: 1 }, create: { id: 1, currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null, walletTopupsEnabled: true },
-      update: { currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null, walletTopupsEnabled: true },
+      where: { id: 1 }, create: { id: 1, currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null, placementDurationDays: 7, walletTopupsEnabled: true },
+      update: { currency: "USD", placementPriceMinor: 100, bumpPriceMinor: 50, placementSlots: null, placementDurationDays: 7, walletTopupsEnabled: true },
     });
     await prisma.paidServiceSettings.update({
       where: { id: 1 },
@@ -274,10 +274,13 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     assert.ok(bumped.bumpedAt && bumped.bumpedAt.getTime() > (before.bumpedAt?.getTime() ?? 0));
     assert.ok(bumped.sortAt >= before.sortAt);
     assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 100);
-    await assert.rejects(() => purchaseWithWallet(998100, randomUUID(), 998101, "placement", 101));
+    await assert.rejects(() => purchaseWithWallet(998100, randomUUID(), 998101, "placement", 101, 7));
+    await assert.rejects(() => purchaseWithWallet(998100, randomUUID(), 998101, "placement", 100, 10), /Срок размещения изменился/);
+    assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 100);
+    const purchaseStart = Date.now();
     const placements = await Promise.allSettled([
-      purchaseWithWallet(998100, randomUUID(), 998101, "placement", 100),
-      purchaseWithWallet(998100, randomUUID(), 998102, "placement", 100),
+      purchaseWithWallet(998100, randomUUID(), 998101, "placement", 100, 7),
+      purchaseWithWallet(998100, randomUUID(), 998102, "placement", 100, 7),
     ]);
     assert.equal(placements.filter((result) => result.status === "fulfilled").length, 1);
     assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 0);
@@ -285,12 +288,22 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     // A full advertising block rejects new purchases before any money is taken.
     const placed = await prisma.listing.findFirstOrThrow({
       where: { userId: 998100, paidPlacementUntil: { not: null } },
-      select: { id: true },
+      select: { id: true, paidPlacementUntil: true },
     });
+    assert.ok(placed.paidPlacementUntil!.getTime() >= purchaseStart + 7 * 86400_000);
+    assert.ok(placed.paidPlacementUntil!.getTime() <= Date.now() + 7 * 86400_000);
+    await prisma.paidServiceSettings.update({ where: { id: 1 }, data: { placementDurationDays: 3 } });
+    assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: placed.id } })).paidPlacementUntil?.getTime(), placed.paidPlacementUntil?.getTime());
+    const paidTransaction = await prisma.walletTransaction.findFirstOrThrow({
+      where: { userId: 998100, kind: "placement", listingId: placed.id },
+    });
+    assert.equal(paidTransaction.placementDurationDays, 7);
+    assert.equal((await purchaseWithWallet(998100, paidTransaction.id, placed.id, "placement", 100, 7)).id, paidTransaction.id);
+    await assert.rejects(() => purchaseWithWallet(998100, paidTransaction.id, placed.id, "placement", 100, 3), /Идентификатор покупки уже используется/);
     const free = placed.id === 998101 ? 998102 : 998101;
     await prisma.paidServiceSettings.update({ where: { id: 1 }, data: { placementSlots: 1 } });
     await assert.rejects(
-      () => purchaseWithWallet(998100, randomUUID(), free, "placement", 100),
+      () => purchaseWithWallet(998100, randomUUID(), free, "placement", 100, 3),
       /Свободных мест в рекламном блоке нет/,
     );
     await prisma.paidServiceSettings.update({ where: { id: 1 }, data: { placementSlots: null } });

@@ -64,9 +64,12 @@ test("test GMPay orders are reconciled and paid notifications are applied once",
   }
 
   try {
+    await prisma.paidServiceSettings.update({ where: { id: 1 }, data: { placementDurationDays: 7 } });
     await assert.rejects(() => reservePaidService(998002, 998005, "bump", "USD", 50));
     await assert.rejects(() => reservePaidService(998001, 998005, "bump", "USD", 51));
     const first = await reservePaidService(998001, 998001, "placement", "USD", 100);
+    assert.equal(first.placementDurationDays, 7);
+    await prisma.paidServiceSettings.update({ where: { id: 1 }, data: { placementDurationDays: 3 } });
     const duplicate = await reservePaidService(998001, 998001, "placement", "USD", 100);
     assert.equal(first.id, duplicate.id);
     const invoice = await reconcilePaidServiceOrder(first.id);
@@ -85,7 +88,8 @@ test("test GMPay orders are reconciled and paid notifications are applied once",
     assert.equal(paid.status, "paid");
     assert.ok(paid.fulfilledAt);
     assert.ok(placed.paidPlacementUntil);
-    assert.ok(placed.paidPlacementUntil.getTime() >= Date.now() + 10 * 86400_000 - 5000);
+    assert.ok(placed.paidPlacementUntil.getTime() >= Date.now() + 7 * 86400_000 - 5000);
+    assert.ok(placed.paidPlacementUntil.getTime() <= Date.now() + 7 * 86400_000);
     assert.equal(await prisma.paidServiceReservation.count({ where: { listingId: 998001 } }), 0);
     await assert.rejects(() => reservePaidService(998001, 998001, "placement", "USD", 100));
     assert.equal((await notify(placement)).status, 200);

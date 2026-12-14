@@ -87,6 +87,11 @@ export const moderationSchema = z.object({
 
 export const listingPauseSchema = z.object({
   isPaused: z.boolean(),
+  cancelPlacementConfirmation: z.object({
+    isPaidPlacement: z.boolean(),
+    paidPlacementUntil: z.string().max(40).nullable(),
+    paidPlacementPausedAt: z.string().max(40).nullable(),
+  }).optional(),
 });
 
 const faqItemSchema = z.object({

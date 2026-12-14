@@ -38,24 +38,29 @@ test("paid service settings and listing transitions enforce authorization", {
     assert.equal((await request("/api/admin/paid-services", user)).status, 403);
     assert.equal((await request("/api/admin/paid-services", admin)).status, 200);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "USDT", placementPrice: "1.00", bumpPrice: "0.5", placementSlots: "6",
+      currency: "USDT", placementPrice: "1.00", bumpPrice: "0.5", placementSlots: "6", placementDurationDays: "7", walletTopupsEnabled: true,
     })).status, 400);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "EUR", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "6",
+      currency: "EUR", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "6", placementDurationDays: "7", walletTopupsEnabled: true,
     })).status, 400);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "0",
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "0", placementDurationDays: "7", walletTopupsEnabled: true,
     })).status, 400);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "101",
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "101", placementDurationDays: "7", walletTopupsEnabled: true,
     })).status, 400);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "6",
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "6", placementDurationDays: "366", walletTopupsEnabled: true,
+    })).status, 400);
+    assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "6", placementDurationDays: "7", walletTopupsEnabled: true,
     })).status, 200);
     const saved = await (await request("/api/admin/paid-services", admin)).json();
     assert.equal(saved.currency, "USD");
     assert.equal(saved.placementPrice, "2.50");
     assert.equal(saved.placementSlots, "6");
+    assert.equal(saved.placementDurationDays, "7");
+    assert.equal((await (await request("/api/paid-services", user)).json()).placementDurationDays, 7);
     const expectedSlots = await prisma.listing.count({
       where: {
         OR: [
@@ -68,7 +73,7 @@ test("paid service settings and listing transitions enforce authorization", {
     });
     assert.equal(saved.usedSlots, expectedSlots);
     assert.equal((await request("/api/admin/paid-services", admin, "PUT", {
-      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "",
+      currency: "USD", placementPrice: "2.50", bumpPrice: "0.50", placementSlots: "", placementDurationDays: "7", walletTopupsEnabled: true,
     })).status, 200);
     assert.equal((await (await request("/api/admin/paid-services", admin)).json()).placementSlots, "");
     assert.equal((await request("/api/wallet")).status, 401);
@@ -82,25 +87,82 @@ test("paid service settings and listing transitions enforce authorization", {
     })).status, 402);
     assert.equal((await (await request("/api/wallet", user)).json()).balanceMinor, 0);
 
-    const start = new Date();
-    await prisma.listing.update({
-      where: { id: 998001 },
-      data: { paidPlacementUntil: new Date(start.getTime() + 10 * 86_400_000), paidPlacementPausedAt: null },
+    await prisma.wallet.upsert({
+      where: { userId: 998001 },
+      create: { userId: 998001, balanceMinor: 250 },
+      update: { balanceMinor: 250 },
     });
+    assert.equal((await request("/api/paid-services", user, "POST", {
+      id: randomUUID(), listingId: 998001, service: "placement", currency: "USD", amountMinor: 250, placementDurationDays: 10,
+    })).status, 409);
+    assert.equal((await (await request("/api/wallet", user)).json()).balanceMinor, 250);
+    const purchasedAt = Date.now();
+    assert.equal((await request("/api/paid-services", user, "POST", {
+      id: randomUUID(), listingId: 998001, service: "placement", currency: "USD", amountMinor: 250, placementDurationDays: 7,
+    })).status, 200);
+    const purchased = await prisma.listing.findUniqueOrThrow({ where: { id: 998001 } });
+    assert.ok(purchased.paidPlacementUntil!.getTime() >= purchasedAt + 7 * 86_400_000);
+    assert.ok(purchased.paidPlacementUntil!.getTime() <= Date.now() + 7 * 86_400_000);
+    assert.equal((await (await request("/api/wallet", user)).json()).balanceMinor, 0);
 
-    assert.equal((await request("/api/listings/998001", user, "PATCH", { isPaused: true })).status, 200);
+    const warning = await request("/api/listings/998001", user, "PATCH", { isPaused: true });
+    assert.equal(warning.status, 409);
+    const warningData = await warning.json();
+    assert.equal(warningData.code, "PLACEMENT_CONFIRMATION_REQUIRED");
+    assert.equal(warningData.placement.paidPlacementUntil, purchased.paidPlacementUntil!.toISOString());
+    assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: 998001 } })).isPaused, false);
+    const stale = await request("/api/listings/998001", user, "PATCH", {
+      isPaused: true,
+      cancelPlacementConfirmation: { ...warningData.placement, paidPlacementUntil: new Date(purchasedAt).toISOString() },
+    });
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).code, "PLACEMENT_CONFIRMATION_REQUIRED");
+    assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: 998001 } })).paidPlacementUntil?.getTime(), purchased.paidPlacementUntil?.getTime());
+    assert.equal((await request("/api/listings/998001", user, "PATCH", {
+      isPaused: true, cancelPlacementConfirmation: warningData.placement,
+    })).status, 200);
     const paused = await prisma.listing.findUniqueOrThrow({ where: { id: 998001 } });
-    assert.ok(paused.paidPlacementPausedAt);
+    assert.equal(paused.isPaused, true);
+    assert.equal(paused.paidPlacementUntil, null);
+    assert.equal(paused.paidPlacementPausedAt, null);
     assert.equal((await request("/api/listings/998001", user, "PATCH", { isPaused: false })).status, 200);
     const resumed = await prisma.listing.findUniqueOrThrow({ where: { id: 998001 } });
+    assert.equal(resumed.paidPlacementUntil, null);
     assert.equal(resumed.paidPlacementPausedAt, null);
-    assert.ok(resumed.paidPlacementUntil!.getTime() >= paused.paidPlacementUntil!.getTime());
+
+    await prisma.wallet.update({ where: { userId: 998001 }, data: { balanceMinor: 250 } });
+    assert.equal((await request("/api/paid-services", user, "POST", {
+      id: randomUUID(), listingId: 998001, service: "placement", currency: "USD", amountMinor: 250, placementDurationDays: 7,
+    })).status, 200);
     assert.equal((await request("/api/admin/listings/998001", admin, "PATCH", {
       status: "rejected", rejectionReason: "test",
     })).status, 200);
     assert.ok((await prisma.listing.findUniqueOrThrow({ where: { id: 998001 } })).paidPlacementPausedAt);
     assert.equal((await request("/api/admin/listings/998001", admin, "PATCH", { status: "approved" })).status, 200);
     assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: 998001 } })).paidPlacementPausedAt, null);
+
+    const manualWarning = await request("/api/listings/998010", user, "PATCH", { isPaused: true });
+    assert.equal(manualWarning.status, 409);
+    const manualData = await manualWarning.json();
+    assert.equal(manualData.placement.isPaidPlacement, true);
+    assert.equal((await request("/api/listings/998010", user, "PATCH", {
+      isPaused: true, cancelPlacementConfirmation: manualData.placement,
+    })).status, 200);
+    assert.equal((await request("/api/listings/998010", user, "PATCH", { isPaused: false })).status, 200);
+    assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: 998010 } })).isPaidPlacement, false);
+    assert.equal((await request("/api/listings/998004", user, "PATCH", { isPaused: true })).status, 200);
+    assert.equal((await request("/api/listings/998004", user, "PATCH", { isPaused: false })).status, 200);
+
+    const previousPause = new Date(Date.now() - 2 * 86_400_000);
+    await prisma.listing.update({
+      where: { id: 998005 },
+      data: { isPaused: true, paidPlacementPausedAt: previousPause, paidPlacementUntil: new Date(previousPause.getTime() + 5 * 86_400_000) },
+    });
+    assert.equal((await request("/api/listings/998005", user, "PATCH", { isPaused: true })).status, 200);
+    assert.equal((await request("/api/listings/998005", user, "PATCH", { isPaused: false })).status, 200);
+    const previouslyPaused = await prisma.listing.findUniqueOrThrow({ where: { id: 998005 } });
+    assert.equal(previouslyPaused.paidPlacementPausedAt, null);
+    assert.ok(previouslyPaused.paidPlacementUntil!.getTime() >= Date.now() + 5 * 86_400_000 - 1000);
 
     const orderId = "05259ff4-4b4d-40c3-93be-f61269777113";
     await prisma.paidServiceOrder.create({

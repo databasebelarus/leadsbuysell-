@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatServicePrice, type PaidServiceCurrency } from "@/lib/paid-service-pricing";
 import { purchasePaidService } from "@/lib/paid-service-client";
+import { formatPlacementDuration, formatPlacementRemaining } from "@/lib/paid-placement";
 
 export type PaidServiceOffer = {
   enabled: boolean;
@@ -10,6 +11,7 @@ export type PaidServiceOffer = {
   placementPriceMinor: number | null;
   bumpPriceMinor: number | null;
   placementSlotsLeft: number | null;
+  placementDurationDays: number;
   orders: {
     id: string;
     listingId: number;
@@ -25,12 +27,20 @@ export function PaidServiceControl({
   listingId,
   active,
   placementActive,
+  placementUntil,
+  placementPausedAt,
+  isAdminPlacement,
+  now,
   offer,
   onChanged,
 }: {
   listingId: number;
   active: boolean;
   placementActive: boolean;
+  placementUntil: string | null;
+  placementPausedAt: string | null;
+  isAdminPlacement: boolean;
+  now: number | null;
   offer: PaidServiceOffer;
   onChanged: () => void;
 }) {
@@ -38,11 +48,12 @@ export function PaidServiceControl({
   const [error, setError] = useState("");
 
   async function purchase(service: "placement" | "bump", amountMinor: number) {
-    if (!confirm(`Списать ${formatServicePrice(amountMinor)} USD с кошелька?`)) return;
+    const duration = service === "placement" ? ` за ${formatPlacementDuration(offer.placementDurationDays)}` : "";
+    if (!confirm(`Списать ${formatServicePrice(amountMinor)} USD с кошелька${duration}?`)) return;
     setBusy(true);
     setError("");
     try {
-      await purchasePaidService(listingId, service, amountMinor);
+      await purchasePaidService(listingId, service, amountMinor, service === "placement" ? offer.placementDurationDays : undefined);
       onChanged();
     } catch (purchaseError) {
       setError(purchaseError instanceof Error ? purchaseError.message : "Не удалось оплатить услугу");
@@ -69,14 +80,25 @@ export function PaidServiceControl({
     }
   }
 
-  if (!offer.enabled) return null;
+  if (!offer.enabled && !placementActive) return null;
   const orders = offer.orders.filter((order) => order.listingId === listingId);
+  const remaining = placementUntil && now !== null
+    ? formatPlacementRemaining(placementUntil, placementPausedAt, now)
+    : null;
   return (
     <div className="space-y-2 border-t border-[var(--line)] pt-3">
-      <p className="text-xs text-[var(--muted)]">Оплата с кошелька в USD. <a href="#wallet" className="underline">Пополнить кошелёк</a></p>
-      {offer.currency !== "USD" && <p className="text-sm">Платные услуги временно недоступны: цены должны быть установлены в USD.</p>}
-      {placementActive && <p className="text-sm">Рекламное размещение активно или приостановлено.</p>}
-      {!placementActive && offer.placementSlotsLeft === 0 && (
+      {offer.enabled && <p className="text-xs text-[var(--muted)]">Оплата с кошелька в USD. <a href="#wallet" className="underline">Пополнить кошелёк</a></p>}
+      {offer.enabled && offer.currency !== "USD" && <p className="text-sm">Платные услуги временно недоступны: цены должны быть установлены в USD.</p>}
+      {placementActive && (
+        <button type="button" className="btn btn-secondary" disabled>
+          {isAdminPlacement
+            ? "Размещение назначено администратором"
+            : remaining
+              ? `Размещение: ${remaining}${placementPausedAt ? " (пауза)" : ""}`
+              : now === null ? "Загружаем срок размещения…" : "Срок размещения недоступен"}
+        </button>
+      )}
+      {offer.enabled && !placementActive && offer.placementSlotsLeft === 0 && (
         <p className="text-sm">Свободных мест в рекламном блоке нет. Попробуйте позже.</p>
       )}
       {orders.map((order) => (
@@ -93,10 +115,10 @@ export function PaidServiceControl({
           )}
         </div>
       ))}
-      {active && offer.currency === "USD" && <div className="flex flex-wrap gap-2">
+      {offer.enabled && active && offer.currency === "USD" && <div className="flex flex-wrap gap-2">
         {offer.placementPriceMinor !== null && !placementActive && offer.placementSlotsLeft !== 0 && !orders.some((order) => order.service === "placement") && (
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void purchase("placement", offer.placementPriceMinor!)}>
-            {busy ? "Оплачиваем…" : `Разместить в рекламном блоке — ${formatServicePrice(offer.placementPriceMinor)} USD`}
+            {busy ? "Оплачиваем…" : `Разместить в рекламном блоке на ${formatPlacementDuration(offer.placementDurationDays)} — ${formatServicePrice(offer.placementPriceMinor)} USD`}
           </button>
         )}
       </div>}
