@@ -19,6 +19,39 @@ const telegramResponse = z.object({
   parameters: z.object({ retry_after: z.number().int().positive().max(86400).optional() }).optional(),
 });
 
+const telegramBotResponse = z.object({
+  ok: z.literal(true),
+  result: z.object({
+    is_bot: z.literal(true),
+    first_name: z.string().trim().min(1).max(128),
+    username: z.string().regex(/^[A-Za-z0-9_]{5,32}$/).optional(),
+  }),
+});
+
+export class TelegramBotLookupError extends Error {
+  constructor() {
+    super("Telegram bot identity lookup failed");
+  }
+}
+
+export async function getTelegramBotIdentity(token: string, send: typeof fetch = fetch) {
+  let response: Response;
+  try {
+    response = await send(`https://api.telegram.org/bot${token}/getMe`, {
+      method: "POST",
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    throw new TelegramBotLookupError();
+  }
+  if (!response.ok) throw new TelegramBotLookupError();
+  const payload: unknown = await response.json().catch(() => null);
+  const parsed = telegramBotResponse.safeParse(payload);
+  if (!parsed.success) throw new TelegramBotLookupError();
+  return { name: parsed.data.result.first_name, username: parsed.data.result.username ?? null };
+}
+
 export function telegramListingText(listing: ListingMessage) {
   const locations = Array.from(parseLocations(listing.locations).join(", ")).slice(0, 400).join("");
   return [

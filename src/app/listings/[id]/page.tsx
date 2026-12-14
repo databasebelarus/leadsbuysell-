@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { AdminListingControls } from "@/components/AdminListingControls";
-import { ContactButtons } from "@/components/ContactButtons";
+import { ContactRevealControl } from "@/components/ContactRevealControl";
 import { ListingCard } from "@/components/ListingCard";
 import { ListingDisclaimer } from "@/components/ListingDisclaimer";
 import { ListingViewTracker } from "@/components/ListingViewTracker";
@@ -118,7 +118,7 @@ export default async function ListingDetailPage({
       ...pickSimilarBuys(listing, other, 5),
     ].slice(0, 5);
     similar = picked.map(
-      (item) => serializeListing(item, Boolean(session)) as unknown as Listing,
+      (item) => serializeListing(item) as unknown as Listing,
     );
   }
 
@@ -141,8 +141,15 @@ export default async function ListingDetailPage({
       <article className="card-surface space-y-5 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            <TypeBadge type={listing.type} />
-            <span className="chip">{listing.category.name}</span>
+            <Link href={`/?type=${listing.type}#listings`} className="inline-flex transition hover:opacity-80">
+              <TypeBadge type={listing.type} />
+            </Link>
+            <Link
+              href={`/categories/${listing.category.slug}`}
+              className="chip transition hover:text-[var(--brand)]"
+            >
+              {listing.category.name}
+            </Link>
             {(listing.status !== "approved" || listing.isPaused) && (
               <StatusBadge status={listing.status} isPaused={listing.isPaused} />
             )}
@@ -184,12 +191,7 @@ export default async function ListingDetailPage({
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-[1_1_18rem]">
               {session ? (
-                <ContactButtons
-                  telegram={listing.contactTelegram}
-                  phone={listing.contactPhone}
-                  email={listing.contactEmail}
-                  max={listing.contactMax}
-                />
+                <ContactRevealControl listingId={listing.id} />
               ) : (
                 <p className="text-sm text-[var(--muted)]">
                   Контакты доступны после входа.{" "}

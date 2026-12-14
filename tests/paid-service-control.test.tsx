@@ -34,6 +34,7 @@ test("active placement shows a timer, including when paused or sales are disable
   const placementUntil = "2030-01-08T00:00:00.000Z";
   const html = renderToStaticMarkup(<PaidServiceControl {...baseProps} placementActive placementUntil={placementUntil} offer={{ ...offer, enabled: false }} />);
   assert.match(html, /Размещение: 7 д\. 00:00:00/);
+  assert.doesNotMatch(html, /безвозмездно/);
   assert.doesNotMatch(html, /Разместить в рекламном блоке на/);
   const paused = renderToStaticMarkup(
     <PaidServiceControl {...baseProps} active={false} placementActive placementUntil={placementUntil} placementPausedAt="2030-01-03T00:00:00.000Z" now={now + 30 * 86400_000} />,
@@ -43,6 +44,6 @@ test("active placement shows a timer, including when paused or sales are disable
 
 test("manual admin placement does not show a fictitious countdown", () => {
   const html = renderToStaticMarkup(<PaidServiceControl {...baseProps} placementActive isAdminPlacement />);
-  assert.match(html, /Размещение назначено администратором/);
+  assert.match(html, /Размещено администратором безвозмездно/);
   assert.doesNotMatch(html, /0 д\. 00:00:00/);
 });

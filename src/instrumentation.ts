@@ -4,6 +4,7 @@ const globalForCleanup = globalThis as typeof globalThis & {
   unverifiedAccountCleanupTimer?: ReturnType<typeof setInterval>;
   expiredListingCleanupTimer?: ReturnType<typeof setInterval>;
   telegramListingTimer?: ReturnType<typeof setInterval>;
+  telegramModerationTimer?: ReturnType<typeof setInterval>;
   paidServiceTimer?: ReturnType<typeof setInterval>;
 };
 
@@ -99,6 +100,31 @@ export async function register() {
       const timer = setInterval(run, 5000);
       timer.unref();
       globalForCleanup.telegramListingTimer = timer;
+    }
+
+    if (!globalForCleanup.telegramModerationTimer && process.env.NEXT_PHASE !== "phase-production-build") {
+      const { processTelegramModeration, telegramModerationConfig } = await import("@/lib/telegram-moderation");
+      const config = telegramModerationConfig();
+      if (config) {
+        const { prisma } = await import("@/lib/prisma");
+        void prisma.telegramModerationNotification.count({
+          where: { status: { in: ["failed", "uncertain", "sending"] } },
+        }).then((count) => {
+          if (count) console.error(`Telegram moderation has ${count} unresolved notification(s); check Telegram and database`);
+        }).catch(() => console.error("Could not check Telegram moderation notifications"));
+        let running = false;
+        const run = () => {
+          if (running) return;
+          running = true;
+          void processTelegramModeration(config)
+            .catch(() => console.error("Telegram moderation notification queue failed"))
+            .finally(() => { running = false; });
+        };
+        run();
+        const timer = setInterval(run, 5000);
+        timer.unref();
+        globalForCleanup.telegramModerationTimer = timer;
+      }
     }
   }
 }

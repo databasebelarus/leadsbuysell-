@@ -45,3 +45,24 @@ test("Telegram delivery distinguishes success, rate limits and uncertain outcome
   const missingRetry: typeof fetch = async () => Response.json({ ok: false, error_code: 429 }, { status: 429 });
   assert.deepEqual(await sendTelegramListing(config, "test", missingRetry), { status: "uncertain", errorCode: 429 });
 });
+
+test("Telegram bot identity is validated and lookup errors do not expose the token", async () => {
+  const { getTelegramBotIdentity, TelegramBotLookupError } = await import("../src/lib/telegram-listings");
+  const token = "test-token";
+  const success: typeof fetch = async (_url, init) => {
+    assert.equal(init?.method, "POST");
+    return Response.json({ ok: true, result: { is_bot: true, first_name: "Test bot", username: "test_bot" } });
+  };
+  assert.deepEqual(await getTelegramBotIdentity(token, success), { name: "Test bot", username: "test_bot" });
+  const noUsername: typeof fetch = async () => Response.json({
+    ok: true, result: { is_bot: true, first_name: "Test bot" },
+  });
+  assert.deepEqual(await getTelegramBotIdentity(token, noUsername), { name: "Test bot", username: null });
+  const invalid: typeof fetch = async () => Response.json({ ok: true, result: { is_bot: false, first_name: "User" } });
+  const network: typeof fetch = async () => { throw new Error(`Request failed for ${token}`); };
+  const denied: typeof fetch = async () => Response.json({ ok: false }, { status: 401 });
+  for (const fetcher of [invalid, network, denied]) {
+    await assert.rejects(getTelegramBotIdentity(token, fetcher), (error: unknown) =>
+      error instanceof TelegramBotLookupError && !error.message.includes(token));
+  }
+});

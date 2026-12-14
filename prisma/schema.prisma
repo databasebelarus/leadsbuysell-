@@ -84,9 +84,41 @@ model User {
   reportsFiled            UserReport[]             @relation("ReportsFiled")
   reportsReceived         UserReport[]             @relation("ReportsReceived")
   reportsResolved         UserReport[]             @relation("ReportsResolved")
+  contactReveals          ContactReveal[]
 
   @@index([emailVerifiedAt, createdAt], map: "users_email_verified_at_created_at_idx")
   @@map("users")
+}
+
+model ContactReveal {
+  userId     Int      @map("user_id")
+  listingId  Int      @map("listing_id")
+  revealedAt DateTime @map("revealed_at") @db.DateTime(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@index([userId, revealedAt], map: "contact_reveals_user_id_revealed_at_idx")
+  @@index([revealedAt], map: "contact_reveals_revealed_at_idx")
+  @@map("contact_reveals")
+}
+
+model ContactRevealIp {
+  ipHash     String   @map("ip_hash") @db.Char(64)
+  listingId  Int      @map("listing_id")
+  revealedAt DateTime @map("revealed_at") @db.DateTime(3)
+
+  @@id([ipHash, listingId])
+  @@index([ipHash, revealedAt], map: "contact_reveal_ips_ip_hash_revealed_at_idx")
+  @@index([revealedAt], map: "contact_reveal_ips_revealed_at_idx")
+  @@map("contact_reveal_ips")
+}
+
+model ContactRevealIpLock {
+  ipHash    String   @id @map("ip_hash") @db.Char(64)
+  touchedAt DateTime @map("touched_at") @db.DateTime(3)
+
+  @@index([touchedAt], map: "contact_reveal_ip_locks_touched_at_idx")
+  @@map("contact_reveal_ip_locks")
 }
 
 model Wallet {
@@ -246,6 +278,7 @@ model Listing {
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   category        Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   telegramPost    TelegramListingPost?
+  moderationNotifications TelegramModerationNotification[]
   paidServiceReservations PaidServiceReservation[]
 
   @@index([status, createdAt, id])
@@ -322,10 +355,26 @@ model TelegramListingPost {
 }
 
 model TelegramPublishingSettings {
-  id      Int     @id
-  enabled Boolean @default(true)
+  id                Int     @id
+  enabled           Boolean @default(true)
+  moderationEnabled Boolean @default(true) @map("moderation_enabled")
 
   @@map("telegram_publishing_settings")
+}
+
+model TelegramModerationNotification {
+  id            Int                @id @default(autoincrement())
+  listingId     Int                @map("listing_id")
+  resubmitted   Boolean            @default(false)
+  status        TelegramPostStatus @default(pending)
+  nextAttemptAt DateTime           @default(now()) @map("next_attempt_at") @db.DateTime(3)
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  errorCode     Int?               @map("error_code")
+  listing       Listing            @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt], map: "telegram_moderation_status_attempt_idx")
+  @@index([listingId], map: "telegram_moderation_listing_id_idx")
+  @@map("telegram_moderation_notifications")
 }
 
 model BlogPost {

@@ -22,18 +22,20 @@ function buildQuery(filters: CatalogFilterState, offset: number) {
 export function ListingFeed({
   categories,
   isAdmin = false,
+  initialType,
   initialListings,
   initialHasMore,
   children,
 }: {
   categories: Category[];
   isAdmin?: boolean;
+  initialType: CatalogFilterState["type"];
   initialListings: Listing[];
   initialHasMore: boolean;
   children?: ReactNode;
 }) {
   const [filters, setFilters] = useState<CatalogFilterState>({
-    type: "",
+    type: initialType,
     categoryId: "",
     locations: [],
     q: "",
@@ -50,6 +52,16 @@ export function ListingFeed({
   const requestControllerRef = useRef<AbortController | null>(null);
   const initialFiltersRef = useRef(filters);
   const appliedFiltersRef = useRef(filters);
+
+  function changeFilters(next: CatalogFilterState) {
+    if (next.type !== filters.type) {
+      const url = new URL(window.location.href);
+      if (next.type) url.searchParams.set("type", next.type);
+      else url.searchParams.delete("type");
+      window.history.replaceState(null, "", url);
+    }
+    setFilters(next);
+  }
 
   const load = useCallback(
     async (nextOffset: number, reset: boolean, currentFilters: CatalogFilterState) => {
@@ -156,11 +168,11 @@ export function ListingFeed({
   }, [error, filters, hasMore, load, loading, offset]);
 
   return (
-    <div className="space-y-5">
+    <div id="listings" className="scroll-mt-24 space-y-5">
       <CatalogFilters
         categories={categories}
         value={filters}
-        onChange={setFilters}
+        onChange={changeFilters}
       />
 
       {children}

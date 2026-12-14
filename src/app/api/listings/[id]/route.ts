@@ -6,6 +6,7 @@ import { listingPublicInclude, serializeListing } from "@/lib/listings";
 import { notifyListingIndexNow } from "@/lib/indexnow";
 import { lockListing } from "@/lib/paid-service-locking";
 import { hasPlacementTime, transitionPlacementPeriod } from "@/lib/paid-placement";
+import { enqueueModerationNotification } from "@/lib/telegram-moderation";
 
 export async function GET(
   _request: Request,
@@ -36,7 +37,7 @@ export async function GET(
   }
 
   return NextResponse.json({
-    listing: serializeListing(listing, Boolean(session)),
+    listing: serializeListing(listing, Boolean(isOwner || isAdmin)),
   }, {
     headers: session ? { "Cache-Control": "private, no-store" } : undefined,
   });
@@ -160,6 +161,9 @@ export async function PUT(
       },
       include: listingPublicInclude,
     });
+    if (existing.status !== "pending") {
+      await enqueueModerationNotification(transaction, listingId, true);
+    }
     return { existing, listing };
   });
   if ("error" in result) return result.error;

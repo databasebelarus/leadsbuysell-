@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession, requireUser, badRequest } from "@/lib/auth";
+import { requireUser, badRequest } from "@/lib/auth";
 import { listingSchema } from "@/lib/validations";
 import { queryListings, serializeListing } from "@/lib/listings";
+import { enqueueModerationNotification } from "@/lib/telegram-moderation";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -31,8 +32,6 @@ export async function GET(request: Request) {
     if (error) return error;
     userId = user!.id;
     includeContacts = true;
-  } else {
-    includeContacts = Boolean(await getSession());
   }
 
   const result = await queryListings({
@@ -75,24 +74,28 @@ export async function POST(request: Request) {
   if (!category) return badRequest("Категория не найдена");
 
   const data = parsed.data;
-  const listing = await prisma.listing.create({
-    data: {
-      userId: user!.id,
-      categoryId: data.categoryId,
-      type: data.type,
-      title: data.title,
-      description: data.description,
-      locations: data.locations,
-      contactTelegram: data.contactTelegram || null,
-      contactPhone: data.contactPhone || null,
-      contactEmail: data.contactEmail || null,
-      contactMax: data.contactMax || null,
-      status: "pending",
-    },
-    include: {
-      category: { select: { id: true, name: true, slug: true } },
-      user: { select: { id: true, name: true } },
-    },
+  const listing = await prisma.$transaction(async (transaction) => {
+    const created = await transaction.listing.create({
+      data: {
+        userId: user!.id,
+        categoryId: data.categoryId,
+        type: data.type,
+        title: data.title,
+        description: data.description,
+        locations: data.locations,
+        contactTelegram: data.contactTelegram || null,
+        contactPhone: data.contactPhone || null,
+        contactEmail: data.contactEmail || null,
+        contactMax: data.contactMax || null,
+        status: "pending",
+      },
+      include: {
+        category: { select: { id: true, name: true, slug: true } },
+        user: { select: { id: true, name: true } },
+      },
+    });
+    await enqueueModerationNotification(transaction, created.id, false);
+    return created;
   });
 
   return NextResponse.json(

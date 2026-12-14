@@ -32,8 +32,14 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string | string[] }>;
+}) {
   await connection();
+  const query = await searchParams;
+  const type = query.type === "buy" || query.type === "sell" ? query.type : "";
   const activeListingWhere = { status: "approved" as const, isPaused: false };
   const [categories, paidPlacementResult, initialResult, session, announcement] =
     await Promise.all([
@@ -59,6 +65,7 @@ export default async function HomePage() {
       queryListings({
         status: "approved",
         isPaused: false,
+        type: type || undefined,
         limit: 12,
       }),
       getSession(),
@@ -164,8 +171,10 @@ export default async function HomePage() {
       </section>
 
       <ListingFeed
+        key={type}
         categories={categories}
         isAdmin={isAdmin}
+        initialType={type}
         initialListings={initialListings}
         initialHasMore={initialResult.hasMore}
       >

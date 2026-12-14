@@ -115,8 +115,8 @@ async function AdminUserDetails({
               />
               <span className="chip">{listing.category.name}</span>
               {listing.isPaidPlacement && (
-                <span className="chip text-[var(--brand)]">
-                  В рекламном блоке
+                <span className="chip badge-approved">
+                  В рекламном блоке: безвозмездно от администратора
                 </span>
               )}
             </div>

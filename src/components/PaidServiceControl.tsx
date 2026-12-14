@@ -89,15 +89,17 @@ export function PaidServiceControl({
     <div className="space-y-2 border-t border-[var(--line)] pt-3">
       {offer.enabled && <p className="text-xs text-[var(--muted)]">Оплата с кошелька в USD. <a href="#wallet" className="underline">Пополнить кошелёк</a></p>}
       {offer.enabled && offer.currency !== "USD" && <p className="text-sm">Платные услуги временно недоступны: цены должны быть установлены в USD.</p>}
-      {placementActive && (
+      {placementActive && (isAdminPlacement ? (
+        <span className="chip badge-approved">
+          Размещено администратором безвозмездно
+        </span>
+      ) : (
         <button type="button" className="btn btn-secondary" disabled>
-          {isAdminPlacement
-            ? "Размещение назначено администратором"
-            : remaining
-              ? `Размещение: ${remaining}${placementPausedAt ? " (пауза)" : ""}`
-              : now === null ? "Загружаем срок размещения…" : "Срок размещения недоступен"}
+          {remaining
+            ? `Размещение: ${remaining}${placementPausedAt ? " (пауза)" : ""}`
+            : now === null ? "Загружаем срок размещения…" : "Срок размещения недоступен"}
         </button>
-      )}
+      ))}
       {offer.enabled && !placementActive && offer.placementSlotsLeft === 0 && (
         <p className="text-sm">Свободных мест в рекламном блоке нет. Попробуйте позже.</p>
       )}
