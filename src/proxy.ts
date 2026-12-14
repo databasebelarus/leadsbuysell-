@@ -18,6 +18,14 @@ export async function proxy(request: NextRequest) {
 
   const segments = request.nextUrl.pathname.split("/").filter(Boolean);
   const [section] = segments;
+  if (
+    request.nextUrl.pathname === "/blog/calculators" ||
+    request.nextUrl.pathname === "/blog/calculators/lead-cost" ||
+    request.nextUrl.pathname === "/blog/calculators/break-even-lead-price" ||
+    request.nextUrl.pathname === "/blog/calculators/sales-plan"
+  ) {
+    return NextResponse.next();
+  }
   const segment = section === "blog" && segments.length > 2
     ? segments[segments.length - 1]
     : segments[1];

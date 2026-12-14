@@ -81,6 +81,13 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
         </h1>
       </header>
 
+      <Link
+        href="/blog/calculators"
+        className="inline-flex rounded-xl border border-[var(--line)] px-3 py-2 text-sm text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--brand-name)]"
+      >
+        Калькуляторы для работы с лидами →
+      </Link>
+
       {posts.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post) => (

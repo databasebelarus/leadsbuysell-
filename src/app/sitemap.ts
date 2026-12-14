@@ -35,6 +35,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: blogPosts[0]?.updatedAt,
       priority: 0.8,
     },
+    { url: new URL("/blog/calculators", SITE_URL).toString() },
+    { url: new URL("/blog/calculators/lead-cost", SITE_URL).toString() },
+    { url: new URL("/blog/calculators/break-even-lead-price", SITE_URL).toString() },
+    { url: new URL("/blog/calculators/sales-plan", SITE_URL).toString() },
     ...categories.map((category) => ({
       url: new URL(`/categories/${category.slug}`, SITE_URL).toString(),
     })),
