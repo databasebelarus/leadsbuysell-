@@ -132,11 +132,14 @@ test("wallet hides pending invoices but shows hidden invoices requiring review",
   const id = randomUUID();
   try {
     await prisma.wallet.upsert({ where: { userId: 998001 }, create: { userId: 998001 }, update: {} });
-    await prisma.walletTopup.create({ data: { id, userId: 998001, amountMinor: 100, status: "pending" } });
-    const hide = await fetch(new URL(`/api/wallet/${id}`, baseUrl), { method: "DELETE", headers });
-    assert.equal(hide.status, 200);
+    const expiresAt = new Date("2030-01-01T00:15:00.000Z");
+    await prisma.walletTopup.create({ data: { id, userId: 998001, amountMinor: 100, status: "pending", expiresAt } });
     const load = () => fetch(new URL("/api/wallet", baseUrl), { headers }).then((response) => response.json());
     let wallet = await load();
+    assert.equal(wallet.topups.find((topup: { id: string }) => topup.id === id)?.expiresAt, expiresAt.toISOString());
+    const hide = await fetch(new URL(`/api/wallet/${id}`, baseUrl), { method: "DELETE", headers });
+    assert.equal(hide.status, 200);
+    wallet = await load();
     assert.equal(wallet.topups.some((topup: { id: string }) => topup.id === id), false);
     await prisma.walletTopup.update({ where: { id }, data: { status: "review" } });
     wallet = await load();

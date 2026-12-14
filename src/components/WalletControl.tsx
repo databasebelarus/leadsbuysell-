@@ -4,18 +4,66 @@ import { useCallback, useEffect, useState } from "react";
 import { formatDateTime } from "@/lib/format";
 import { formatServicePrice, parseServicePrice } from "@/lib/paid-service-pricing";
 
+type WalletTopup = {
+  id: string;
+  amountMinor: number;
+  status: "creating" | "pending" | "review";
+  paymentUrl: string | null;
+  expiresAt: string | null;
+};
+
 type WalletData = {
   enabled: boolean;
   balanceMinor: number;
-  topups: { id: string; amountMinor: number; status: "creating" | "pending" | "review"; paymentUrl: string | null }[];
+  topups: WalletTopup[];
   transactions: { id: string; kind: "topup" | "placement" | "bump"; amountMinor: number; balanceAfterMinor: number; listingId: number | null; createdAt: string }[];
 };
+
+export function WalletTopupRow({ order, now, busy, onRetry, onClockUpdate }: {
+  order: WalletTopup;
+  now: number | null;
+  busy: boolean;
+  onRetry: () => void;
+  onClockUpdate: (time: number) => void;
+}) {
+  const expiresAt = order.expiresAt ? Date.parse(order.expiresAt) : NaN;
+  const remaining = now === null || !Number.isFinite(expiresAt) ? null : Math.max(0, Math.ceil((expiresAt - now) / 1000));
+
+  return (
+    <div className="text-sm">
+      Пополнение {formatServicePrice(order.amountMinor)} USD:{" "}
+      {order.status === "review" ? "требует проверки администратором" :
+        order.status === "creating" ? <>
+          счёт подготавливается
+          <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy} onClick={onRetry}>Повторить запрос</button>
+        </> : !Number.isFinite(expiresAt) ? "срок оплаты недоступен, обратитесь к администратору" :
+          remaining === null ? "проверяем срок оплаты" :
+            remaining === 0 ? "срок оплаты истёк. Если вы уже оплатили счёт, дождитесь обработки платежа" : <>
+              Осталось {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
+              {order.paymentUrl && <a
+                href={order.paymentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-sm btn-success ml-2"
+                onClick={(event) => {
+                  const currentTime = Date.now();
+                  if (currentTime >= expiresAt) event.preventDefault();
+                  onClockUpdate(currentTime);
+                }}
+              >
+                Перейти к оплате
+              </a>}
+              {!order.paymentUrl && " — ссылка на оплату недоступна, обратитесь к администратору"}
+            </>}
+    </div>
+  );
+}
 
 export function WalletControl({ refresh }: { refresh: number | null }) {
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
-  const [cancelingTopupId, setCancelingTopupId] = useState<string | null>(null);
+  const [now, setNow] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -31,6 +79,17 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
   }, []);
 
   useEffect(() => { void Promise.resolve().then(load); }, [load, refresh]);
+  useEffect(() => {
+    const updateClock = () => setNow(Date.now());
+    const initial = setTimeout(updateClock, 0);
+    const interval = setInterval(updateClock, 1000);
+    document.addEventListener("visibilitychange", updateClock);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", updateClock);
+    };
+  }, []);
 
   async function createTopup(minor: number, existingId?: string) {
     const key = `test-wallet-topup-${minor}`;
@@ -73,34 +132,6 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
     void createTopup(minor);
   }
 
-  async function cancelTopup(id: string, amountMinor: number) {
-    if (!confirm("Скрыть счёт? В GMPay он останется действительным до истечения срока. Если по нему поступит оплата, сайт продолжит её отслеживать.")) return;
-    setCancelingTopupId(id);
-    setError("");
-    try {
-      const response = await fetch(`/api/wallet/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-        cache: "no-store",
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          typeof data?.error === "string" && data.error
-            ? data.error
-            : "Не удалось скрыть счёт",
-        );
-      }
-      sessionStorage.removeItem(`test-wallet-topup-${amountMinor}`);
-      setAmount("");
-      await load();
-    } catch (cancelError) {
-      await load();
-      setError(cancelError instanceof Error ? cancelError.message : "Не удалось скрыть счёт");
-    } finally {
-      setCancelingTopupId(null);
-    }
-  }
-
   if (!wallet && !error) return null;
   return (
     <section id="wallet" className="card-surface scroll-mt-24 space-y-3 p-5">
@@ -120,33 +151,14 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
           </label>
           <button type="button" className="btn btn-primary" disabled={!wallet.enabled || busy} onClick={submit}>{busy ? "Подождите…" : "Пополнить"}</button>
         </div>
-        {wallet.topups.map((order) => (
-          <div key={order.id} className="text-sm">
-            Пополнение {formatServicePrice(order.amountMinor)} USD:{" "}
-            {order.status === "review" ? "требует проверки администратором" :
-              order.paymentUrl ? (
-                <a
-                  href={order.paymentUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-sm btn-success ml-2"
-                >
-                  Оплатить счёт
-                </a>
-              ) : "счёт подготавливается"}
-            {order.status === "creating" && <button type="button" className="btn btn-sm btn-secondary ml-2" disabled={busy} onClick={() => void createTopup(order.amountMinor, order.id)}>Повторить запрос</button>}
-            {(order.status === "creating" || order.status === "pending") && (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger ml-2"
-                disabled={busy || cancelingTopupId !== null}
-                onClick={() => void cancelTopup(order.id, order.amountMinor)}
-              >
-                {cancelingTopupId === order.id ? "Скрываем…" : "Скрыть счёт"}
-              </button>
-            )}
-          </div>
-        ))}
+        {wallet.topups.map((order) => <WalletTopupRow
+          key={order.id}
+          order={order}
+          now={now}
+          busy={busy}
+          onRetry={() => void createTopup(order.amountMinor, order.id)}
+          onClockUpdate={setNow}
+        />)}
         {wallet.transactions.length > 0 && <details>
           <summary className="cursor-pointer">История операций (последние 100)</summary>
           <ul className="mt-2 space-y-1 text-sm">

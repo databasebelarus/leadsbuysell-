@@ -29,7 +29,7 @@ export async function GET() {
           { status: "review" },
         ],
       },
-      select: { id: true, amountMinor: true, status: true, paymentUrl: true, createdAt: true },
+      select: { id: true, amountMinor: true, status: true, paymentUrl: true, createdAt: true, expiresAt: true },
       orderBy: { createdAt: "desc" }, take: 100,
     }),
     prisma.walletTransaction.findMany({
