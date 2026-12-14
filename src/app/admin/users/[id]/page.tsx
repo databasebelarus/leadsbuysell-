@@ -39,8 +39,8 @@ async function AdminUserDetails({
   const userId = Number(id);
   if (!Number.isSafeInteger(userId) || userId < 1) notFound();
 
-  const user = await prisma.user.findFirst({
-    where: { id: userId, role: "user" },
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
     select: {
       id: true,
       name: true,

@@ -946,7 +946,10 @@ function AdminListingCard({
         ))}
       </div>
       <p className="text-xs text-[var(--muted)]">
-        {listing.user.name} · {formatDate(listing.createdAt)} · Просмотров:{" "}
+        <Link href={`/admin/users/${listing.user.id}`} className="text-[var(--brand)] underline">
+          {listing.user.name}
+        </Link>{" "}
+        · {formatDate(listing.createdAt)} · Просмотров:{" "}
         {listing.viewCount}
       </p>
       <p className="text-xs text-[var(--muted)]">
