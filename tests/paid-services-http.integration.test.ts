@@ -141,6 +141,56 @@ test("wallet hides pending invoices but shows hidden invoices requiring review",
     await prisma.walletTopup.update({ where: { id }, data: { status: "review" } });
     wallet = await load();
     assert.equal(wallet.topups.some((topup: { id: string }) => topup.id === id), true);
+    const closeUrl = new URL(`/api/admin/wallet-topups/${id}/close`, baseUrl);
+    assert.equal((await fetch(closeUrl, { method: "POST" })).status, 401);
+    assert.equal((await fetch(closeUrl, { method: "POST", headers })).status, 403);
+    const adminToken = await new SignJWT({
+      sub: "998002", email: "paid-services-admin@example.invalid", role: "admin", name: "test",
+    }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("5m")
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+    const adminHeaders = { cookie: `lbs_token=${adminToken}`, "content-type": "application/json" };
+    assert.equal((await fetch(closeUrl, { method: "POST", headers: adminHeaders, body: JSON.stringify({ confirmed: false }) })).status, 400);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id } })).status, "review");
+  } finally {
+    await prisma.$disconnect();
+  }
+});
+
+test("admin closes a verified expired invoice through HTTP", {
+  skip: !databaseUrl || !baseUrl || !process.env.JWT_SECRET || !process.env.PAID_SERVICES_TEST_GATEWAY_URL,
+}, async () => {
+  assert.ok(databaseUrl && baseUrl && process.env.JWT_SECRET && process.env.PAID_SERVICES_TEST_GATEWAY_URL);
+  assert.equal(new URL(databaseUrl).pathname, "/paid_services_integration_test");
+  assert.equal(new URL(databaseUrl).hostname, "127.0.0.1");
+  assert.equal(new URL(baseUrl).hostname, "127.0.0.1");
+  assert.equal(new URL(process.env.PAID_SERVICES_TEST_GATEWAY_URL).hostname, "127.0.0.1");
+  process.env.DATABASE_URL = databaseUrl;
+  const { prisma } = await import("../src/lib/prisma");
+  const token = await new SignJWT({
+    sub: "998002", email: "paid-services-admin@example.invalid", role: "admin", name: "test",
+  }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("5m")
+    .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+  const id = randomUUID();
+  try {
+    await prisma.wallet.upsert({ where: { userId: 998001 }, create: { userId: 998001 }, update: {} });
+    await prisma.walletTopup.create({
+      data: {
+        id, userId: 998001, amountMinor: 100, status: "review", tradeId: "00000000000000000099",
+        actualAmount: "1.00", receiveAddress: "test-address",
+        paymentUrl: `${process.env.PAID_SERVICES_TEST_GATEWAY_URL}/pay/test`,
+        expiresAt: new Date(Date.now() - 60_000),
+      },
+    });
+    const response = await fetch(new URL(`/api/admin/wallet-topups/${id}/close`, baseUrl), {
+      method: "POST",
+      headers: { cookie: `lbs_token=${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ confirmed: true }),
+    });
+    assert.equal(response.status, 200);
+    const order = await prisma.walletTopup.findUniqueOrThrow({ where: { id } });
+    assert.equal(order.status, "closed");
+    const closure = await prisma.walletTopupReviewClosure.findFirstOrThrow({ where: { topupId: id } });
+    assert.equal(closure.adminUserId, 998002);
   } finally {
     await prisma.$disconnect();
   }

@@ -100,25 +100,44 @@ model Wallet {
 }
 
 model WalletTopup {
-  id             String                 @id @db.VarChar(36)
-  userId         Int                    @map("user_id")
-  status         PaidServiceOrderStatus @default(creating)
-  isHidden       Boolean                @default(false) @map("is_hidden")
-  amountMinor    Int                    @map("amount_minor")
-  tradeId        String?                @unique(map: "wallet_topups_trade_id_key") @map("trade_id") @db.VarChar(128)
-  actualAmount   String?                @map("actual_amount") @db.VarChar(40)
-  receiveAddress String?                @map("receive_address") @db.VarChar(128)
-  paymentUrl     String?                @map("payment_url") @db.VarChar(500)
-  expiresAt      DateTime?              @map("expires_at") @db.DateTime(3)
-  paidAt         DateTime?              @map("paid_at") @db.DateTime(3)
-  createdAt      DateTime               @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
-  wallet         Wallet                 @relation(fields: [userId], references: [userId], onDelete: Restrict)
-  transaction    WalletTransaction?
+  id                 String                     @id @db.VarChar(36)
+  userId             Int                        @map("user_id")
+  status             PaidServiceOrderStatus     @default(creating)
+  isHidden           Boolean                    @default(false) @map("is_hidden")
+  reviewEventVersion Int                        @default(0) @map("review_event_version")
+  paymentEvidence    Boolean                    @default(false) @map("payment_evidence")
+  reviewClosedAt     DateTime?                  @map("review_closed_at") @db.DateTime(3)
+  reviewCheckedAt    DateTime?                  @map("review_checked_at") @db.DateTime(3)
+  amountMinor        Int                        @map("amount_minor")
+  tradeId            String?                    @unique(map: "wallet_topups_trade_id_key") @map("trade_id") @db.VarChar(128)
+  actualAmount       String?                    @map("actual_amount") @db.VarChar(40)
+  receiveAddress     String?                    @map("receive_address") @db.VarChar(128)
+  paymentUrl         String?                    @map("payment_url") @db.VarChar(500)
+  expiresAt          DateTime?                  @map("expires_at") @db.DateTime(3)
+  paidAt             DateTime?                  @map("paid_at") @db.DateTime(3)
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime                   @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  wallet             Wallet                     @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  transaction        WalletTransaction?
+  reviewClosures     WalletTopupReviewClosure[]
 
   @@index([userId, createdAt], map: "wallet_topups_user_id_created_at_idx")
   @@index([status, updatedAt], map: "wallet_topups_status_updated_at_idx")
+  @@index([status, reviewCheckedAt], map: "wallet_topups_status_review_checked_at_idx")
   @@map("wallet_topups")
+}
+
+model WalletTopupReviewClosure {
+  id               String      @id @db.VarChar(36)
+  topupId          String      @map("topup_id") @db.VarChar(36)
+  adminUserId      Int         @map("admin_user_id")
+  gatewayTradeId   String      @map("gateway_trade_id") @db.VarChar(20)
+  gatewayExpiresAt DateTime    @map("gateway_expires_at") @db.DateTime(3)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  topup            WalletTopup @relation(fields: [topupId], references: [id], onDelete: Restrict)
+
+  @@index([topupId], map: "wallet_topup_review_closures_topup_id_idx")
+  @@map("wallet_topup_review_closures")
 }
 
 model WalletTransaction {

@@ -14,7 +14,7 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
   process.env.GMPAY_TEST_PID = "100000000001";
   process.env.GMPAY_TEST_SECRET = "test-only-signing-key";
   const { prisma } = await import("../src/lib/prisma");
-  const { createWalletTopup, reconcileWalletTopup, hideWalletTopup, processWalletTopups, purchaseWithWallet } = await import("../src/lib/test-wallet");
+  const { createWalletTopup, reconcileWalletTopup, hideWalletTopup, closeReviewedWalletTopup, processWalletTopups, purchaseWithWallet } = await import("../src/lib/test-wallet");
   const { signGmpay } = await import("../src/lib/gmpay-signature");
   const { POST: webhook } = await import("../src/app/gmpay-test-webhook/route");
   const realFetch = globalThis.fetch;
@@ -26,11 +26,14 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
   };
   const provider = new Map<string, ProviderOrder>();
   let trade = 200;
+  let onQuery: ((id: string) => Promise<void>) | undefined;
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
     assert.equal(url.origin, "https://pay-test.leadsbuysell.ru");
     if (url.pathname.endsWith("/query")) {
-      const order = provider.get(url.searchParams.get("order_id") ?? "");
+      const id = url.searchParams.get("order_id") ?? "";
+      if (onQuery) await onQuery(id);
+      const order = provider.get(id);
       return order ? Response.json({ status_code: 200, data: order }) :
         Response.json({ status_code: 10001, data: null }, { status: 404 });
     }
@@ -114,6 +117,7 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     assert.equal((await notify(invoice)).status, 200);
     assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id } })).status, "review");
     assert.equal((await prisma.wallet.findUniqueOrThrow({ where: { userId: 998100 } })).balanceMinor, 150);
+    await assert.rejects(() => closeReviewedWalletTopup(id, 998002), /обнаружен платёж/);
 
     const partialId = randomUUID();
     await createWalletTopup(998100, partialId, 100);
@@ -127,6 +131,113 @@ test("test wallet reconciles top-ups once and serializes service purchases", { s
     partial.status_detail = "expired";
     await reconcileWalletTopup(partialId);
     assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: partialId } })).status, "review");
+    await assert.rejects(() => closeReviewedWalletTopup(partialId, 998002), /обнаружен платёж/);
+
+    const reviewId = randomUUID();
+    await createWalletTopup(998100, reviewId, 100);
+    await reconcileWalletTopup(reviewId);
+    const reviewed = provider.get(reviewId)!;
+    await prisma.walletTopup.update({ where: { id: reviewId }, data: { status: "review" } });
+    await assert.rejects(() => closeReviewedWalletTopup(reviewId, 998002), /срок счёта истёк/);
+    reviewed.status = 3;
+    reviewed.status_detail = "expired";
+    await assert.rejects(() => closeReviewedWalletTopup(reviewId, 998002), /срок счёта истёк/);
+    reviewed.expiration_time = Math.floor(Date.now() / 1000) - 60;
+    reviewed.currency = "EUR";
+    await assert.rejects(() => closeReviewedWalletTopup(reviewId, 998002), /неожиданные параметры/);
+    reviewed.currency = "USD";
+    provider.delete(reviewId);
+    await assert.rejects(() => closeReviewedWalletTopup(reviewId, 998002), /не найден в GMPay/);
+    provider.set(reviewId, reviewed);
+    assert.equal(await prisma.walletTopupReviewClosure.count({ where: { topupId: reviewId } }), 0);
+
+    let releaseQuery: (() => void) | undefined;
+    let startedQuery: (() => void) | undefined;
+    const queryStarted = new Promise<void>((resolve) => { startedQuery = resolve; });
+    const queryReleased = new Promise<void>((resolve) => { releaseQuery = resolve; });
+    onQuery = async (id) => {
+      if (id === reviewId) {
+        startedQuery?.();
+        await queryReleased;
+      }
+    };
+    const closing = closeReviewedWalletTopup(reviewId, 998002);
+    await queryStarted;
+    assert.equal((await notify(reviewed)).status, 200);
+    releaseQuery?.();
+    await assert.rejects(closing, /состояние счёта изменилось/i);
+    onQuery = undefined;
+
+    const closures = await Promise.allSettled([
+      closeReviewedWalletTopup(reviewId, 998002),
+      closeReviewedWalletTopup(reviewId, 998002),
+    ]);
+    assert.equal(closures.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(closures.filter((result) => result.status === "rejected").length, 1);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: reviewId } })).status, "closed");
+    const closure = await prisma.walletTopupReviewClosure.findFirstOrThrow({ where: { topupId: reviewId } });
+    assert.equal(closure.adminUserId, 998002);
+    assert.equal(closure.gatewayTradeId, reviewed.trade_id);
+    assert.equal((await notify(reviewed)).status, 200);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: reviewId } })).status, "closed");
+    assert.equal((await notify(reviewed, { block_transaction_id: "late-transaction" })).status, 200);
+    const reopened = await prisma.walletTopup.findUniqueOrThrow({ where: { id: reviewId } });
+    assert.equal(reopened.status, "review");
+    assert.equal(reopened.paymentEvidence, true);
+    await assert.rejects(() => closeReviewedWalletTopup(reviewId, 998002), /обнаружен платёж/);
+    assert.equal(await prisma.walletTopupReviewClosure.count({ where: { topupId: reviewId } }), 1);
+    assert.equal(await prisma.walletTransaction.count({ where: { topupId: reviewId } }), 0);
+
+    const recheckId = randomUUID();
+    await createWalletTopup(998100, recheckId, 100);
+    await reconcileWalletTopup(recheckId);
+    const recheck = provider.get(recheckId)!;
+    recheck.status = 3;
+    recheck.status_detail = "expired";
+    recheck.expiration_time = Math.floor(Date.now() / 1000) - 60;
+    await reconcileWalletTopup(recheckId);
+    await closeReviewedWalletTopup(recheckId, 998002);
+    await prisma.walletTopup.update({
+      where: { id: recheckId }, data: { reviewCheckedAt: new Date(Date.now() - 16 * 60 * 1000) },
+    });
+    recheck.status = 2;
+    recheck.status_detail = "paid";
+    await processWalletTopups();
+    const rechecked = await prisma.walletTopup.findUniqueOrThrow({ where: { id: recheckId } });
+    assert.equal(rechecked.status, "review");
+    assert.equal(rechecked.paymentEvidence, true);
+    assert.equal(await prisma.walletTransaction.count({ where: { topupId: recheckId } }), 0);
+
+    const repeatedId = randomUUID();
+    await createWalletTopup(998100, repeatedId, 100);
+    await reconcileWalletTopup(repeatedId);
+    const repeated = provider.get(repeatedId)!;
+    repeated.status = 3;
+    repeated.status_detail = "expired";
+    repeated.expiration_time = Math.floor(Date.now() / 1000) - 60;
+    await reconcileWalletTopup(repeatedId);
+    await closeReviewedWalletTopup(repeatedId, 998002);
+    assert.equal((await notify(repeated, { status: 1 })).status, 200);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: repeatedId } })).status, "review");
+    await closeReviewedWalletTopup(repeatedId, 998002);
+    assert.equal(await prisma.walletTopupReviewClosure.count({ where: { topupId: repeatedId } }), 2);
+    repeated.status = 2;
+    repeated.status_detail = "paid";
+    await reconcileWalletTopup(repeatedId);
+    assert.equal((await prisma.walletTopup.findUniqueOrThrow({ where: { id: repeatedId } })).status, "review");
+    assert.equal(await prisma.walletTransaction.count({ where: { topupId: repeatedId } }), 0);
+
+    const detectedId = randomUUID();
+    await createWalletTopup(998100, detectedId, 100);
+    await reconcileWalletTopup(detectedId);
+    const detected = provider.get(detectedId)!;
+    await prisma.walletTopup.update({ where: { id: detectedId }, data: { status: "review" } });
+    detected.status_detail = "partially_paid";
+    await assert.rejects(() => closeReviewedWalletTopup(detectedId, 998002), /GMPay сообщает о платеже/);
+    detected.status = 3;
+    detected.status_detail = "expired";
+    detected.expiration_time = Math.floor(Date.now() / 1000) - 60;
+    await assert.rejects(() => closeReviewedWalletTopup(detectedId, 998002), /обнаружен платёж/);
 
     const excessId = randomUUID();
     await createWalletTopup(998100, excessId, 100);

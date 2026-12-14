@@ -4,7 +4,7 @@ import { sameGmpayAmount, verifyGmpaySignature } from "@/lib/gmpay-signature";
 import { PaidServiceError, reconcilePaidServiceOrder } from "@/lib/paid-service-orders";
 import { formatServicePrice } from "@/lib/paid-service-pricing";
 import { prisma } from "@/lib/prisma";
-import { reconcileWalletTopup } from "@/lib/test-wallet";
+import { reconcileWalletTopup, recordReviewedTopupNotification } from "@/lib/test-wallet";
 
 const notificationSchema = z.record(
   z.string(),
@@ -88,6 +88,15 @@ export async function POST(request: Request) {
     if (order.tradeId && order.actualAmount && order.receiveAddress &&
         !matchesSnapshot(order.tradeId, order.actualAmount, order.receiveAddress)) {
       return new Response("order mismatch", { status: 400 });
+    }
+    if (topup) {
+      const transactionId = payload.block_transaction_id;
+      const paymentEvidence = payload.status === 2 ||
+        (typeof transactionId === "string" && transactionId.trim().length > 0);
+      const paymentSignal = payload.status === 1 || paymentEvidence;
+      if (await recordReviewedTopupNotification(order.id, payload.trade_id, paymentSignal, paymentEvidence)) {
+        return new Response("ok", { status: 200, headers: { "content-type": "text/plain" } });
+      }
     }
     if (order.status !== "review" && (topup || order.status !== "paid")) {
       const validateProvider = (provider: import("@/lib/gmpay-test-gateway").GatewayOrder) =>

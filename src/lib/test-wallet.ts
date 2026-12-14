@@ -9,6 +9,7 @@ import { PaidServiceError } from "@/lib/paid-service-orders";
 import { prisma } from "@/lib/prisma";
 
 const MAX_BALANCE_MINOR = 2_000_000_000;
+const CLOSED_RECHECK_INTERVAL_MS = 15 * 60 * 1000;
 
 async function lockWallet(transaction: Prisma.TransactionClient, userId: number) {
   await transaction.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
@@ -57,6 +58,11 @@ function sameSnapshot(order: WalletTopup, provider: GatewayOrder) {
     (!order.paymentUrl || order.paymentUrl === provider.payment_url);
 }
 
+function hasGatewayPaymentEvidence(provider: GatewayOrder) {
+  return provider.status === 2 ||
+    ["confirming", "partially_paid", "overpaid"].includes(provider.status_detail ?? "");
+}
+
 async function applyTopupState(id: string, provider: GatewayOrder) {
   const identity = await prisma.walletTopup.findUniqueOrThrow({ where: { id } });
   return prisma.$transaction(async (transaction) => {
@@ -65,6 +71,16 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
     const order = await transaction.walletTopup.findUniqueOrThrow({ where: { id } });
     if (!sameSnapshot(order, provider)) throw new Error("GMPay top-up snapshot changed");
     if (order.status === "review") return order;
+    if (order.status === "closed" && order.reviewClosedAt) {
+      if (provider.status === 3 && provider.status_detail === "expired") return order;
+      return transaction.walletTopup.update({
+        where: { id },
+        data: {
+          status: "review", reviewEventVersion: { increment: 1 },
+          ...(hasGatewayPaymentEvidence(provider) ? { paymentEvidence: true } : {}),
+        },
+      });
+    }
     if (order.status === "paid") {
       if (provider.status !== 2 || provider.status_detail !== "paid") {
         console.error(`Previously credited wallet top-up ${id} changed state and requires manual review`);
@@ -78,6 +94,7 @@ async function applyTopupState(id: string, provider: GatewayOrder) {
       receiveAddress: provider.receive_address || null,
       paymentUrl: provider.payment_url,
       expiresAt: new Date(provider.expiration_time * 1000),
+      ...(hasGatewayPaymentEvidence(provider) ? { paymentEvidence: true } : {}),
     };
     // Status 4 means the payer has not chosen a network yet.
     if ((provider.status === 1 || provider.status === 4) && provider.status_detail !== "overpaid") {
@@ -134,6 +151,121 @@ export async function reconcileWalletTopup(id: string, validateProvider?: (provi
   return applyTopupState(id, provider);
 }
 
+export async function closeReviewedWalletTopup(id: string, adminUserId: number) {
+  const order = await prisma.walletTopup.findUnique({ where: { id } });
+  if (!order) throw new PaidServiceError("Счёт пополнения не найден", 404);
+  if (order.status !== "review") throw new PaidServiceError("Счёт больше не ожидает проверки", 409);
+  if (order.paymentEvidence || order.paidAt) {
+    throw new PaidServiceError("По счёту обнаружен платёж; закрытие как неоплаченного невозможно", 409);
+  }
+
+  const config = gmpayTestConfig();
+  if (!config) throw new PaidServiceError("Проверка GMPay недоступна", 503);
+  const provider = await queryGmpayOrder(config, { id, currency: "USD", amountMinor: order.amountMinor });
+  if (!provider) throw new PaidServiceError("Счёт не найден в GMPay; закрытие невозможно", 409);
+  if (!order.tradeId || !sameSnapshot(order, provider)) {
+    throw new PaidServiceError("Данные GMPay не совпадают со счётом; требуется проверка", 409);
+  }
+  if (hasGatewayPaymentEvidence(provider)) {
+    await prisma.walletTopup.updateMany({
+      where: { id, status: "review" },
+      data: { paymentEvidence: true, reviewEventVersion: { increment: 1 } },
+    });
+    throw new PaidServiceError("GMPay сообщает о платеже; закрытие как неоплаченного невозможно", 409);
+  }
+  if (provider.status !== 3 || provider.status_detail !== "expired" ||
+      provider.expiration_time * 1000 > Date.now()) {
+    throw new PaidServiceError("GMPay не подтверждает, что срок счёта истёк", 409);
+  }
+
+  return prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT id FROM wallet_topups WHERE id = ${id} FOR UPDATE`;
+    const current = await transaction.walletTopup.findUniqueOrThrow({ where: { id } });
+    if (current.status !== "review" || current.reviewEventVersion !== order.reviewEventVersion ||
+        !current.tradeId || !sameSnapshot(current, provider)) {
+      throw new PaidServiceError("Состояние счёта изменилось. Проверьте его заново", 409);
+    }
+    if (current.paymentEvidence || current.paidAt ||
+        await transaction.walletTransaction.findUnique({ where: { topupId: id } })) {
+      throw new PaidServiceError("По счёту обнаружен платёж; закрытие как неоплаченного невозможно", 409);
+    }
+    const now = new Date();
+    await transaction.walletTopupReviewClosure.create({
+      data: {
+        id: randomUUID(), topupId: id, adminUserId,
+        gatewayTradeId: provider.trade_id,
+        gatewayExpiresAt: new Date(provider.expiration_time * 1000),
+        createdAt: now,
+      },
+    });
+    return transaction.walletTopup.update({
+      where: { id }, data: { status: "closed", reviewClosedAt: now, reviewCheckedAt: now },
+    });
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+export async function recordReviewedTopupNotification(
+  id: string, tradeId: string, paymentSignal: boolean, paymentEvidence: boolean,
+) {
+  return prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT id FROM wallet_topups WHERE id = ${id} FOR UPDATE`;
+    const order = await transaction.walletTopup.findUniqueOrThrow({ where: { id } });
+    if (order.tradeId && order.tradeId !== tradeId) {
+      throw new PaidServiceError("Уведомление не соответствует счёту", 400);
+    }
+    if (order.status === "review") {
+      await transaction.walletTopup.update({
+        where: { id },
+        data: { reviewEventVersion: { increment: 1 }, ...(paymentEvidence ? { paymentEvidence: true } : {}) },
+      });
+      return true;
+    }
+    if (order.status === "closed" && order.reviewClosedAt) {
+      if (paymentSignal) {
+        await transaction.walletTopup.update({
+          where: { id },
+          data: { status: "review", reviewEventVersion: { increment: 1 }, ...(paymentEvidence ? { paymentEvidence: true } : {}) },
+        });
+      }
+      return true;
+    }
+    if (paymentEvidence && !order.paymentEvidence) {
+      await transaction.walletTopup.update({ where: { id }, data: { paymentEvidence: true } });
+    }
+    return false;
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+async function recheckClosedWalletTopup(id: string) {
+  const order = await prisma.walletTopup.findUniqueOrThrow({ where: { id } });
+  if (order.status !== "closed" || !order.reviewClosedAt) return;
+  const closedAt = order.reviewClosedAt;
+  const config = gmpayTestConfig();
+  if (!config) throw new PaidServiceError("Проверка GMPay недоступна", 503);
+  const provider = await queryGmpayOrder(config, { id, currency: "USD", amountMinor: order.amountMinor });
+  if (!provider || !order.tradeId || !sameSnapshot(order, provider)) {
+    throw new Error("GMPay closed top-up does not match the stored snapshot");
+  }
+  await prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT id FROM wallet_topups WHERE id = ${id} FOR UPDATE`;
+    const current = await transaction.walletTopup.findUniqueOrThrow({ where: { id } });
+    if (current.status !== "closed" || !current.reviewClosedAt ||
+        current.reviewClosedAt.getTime() !== closedAt.getTime() ||
+        current.reviewEventVersion !== order.reviewEventVersion) return;
+    if (!sameSnapshot(current, provider)) throw new Error("GMPay top-up snapshot changed");
+    const needsReview = provider.status !== 3 || provider.status_detail !== "expired";
+    const paymentEvidence = hasGatewayPaymentEvidence(provider);
+    await transaction.walletTopup.update({
+      where: { id },
+      data: {
+        reviewCheckedAt: new Date(),
+        ...(needsReview ? { status: "review", reviewEventVersion: { increment: 1 } } : {}),
+        ...(paymentEvidence ? { paymentEvidence: true } : {}),
+      },
+    });
+  }, { isolationLevel: "ReadCommitted" });
+}
+
 export async function hideWalletTopup(userId: number, id: string) {
   const identity = await prisma.walletTopup.findUnique({
     where: { id },
@@ -185,6 +317,27 @@ export async function processWalletTopups() {
       await prisma.walletTopup.updateMany({
         where: { id: order.id, status: { in: ["creating", "pending"] } },
         data: { updatedAt: new Date() },
+      });
+    }
+  }
+  const closed = await prisma.walletTopup.findMany({
+    where: {
+      status: "closed",
+      reviewClosedAt: { not: null },
+      OR: [{ reviewCheckedAt: null }, { reviewCheckedAt: { lte: new Date(Date.now() - CLOSED_RECHECK_INTERVAL_MS) } }],
+    },
+    select: { id: true, reviewClosedAt: true },
+    orderBy: { reviewCheckedAt: "asc" },
+    take: 5,
+  });
+  for (const order of closed) {
+    try {
+      await recheckClosedWalletTopup(order.id);
+    } catch (error) {
+      console.error(`Could not recheck closed Wallet top-up ${order.id}`, error);
+      await prisma.walletTopup.updateMany({
+        where: { id: order.id, status: "closed", reviewClosedAt: order.reviewClosedAt },
+        data: { reviewCheckedAt: new Date() },
       });
     }
   }

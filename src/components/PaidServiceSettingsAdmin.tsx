@@ -23,7 +23,9 @@ export function PaidServiceSettingsAdmin() {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [closingTopupId, setClosingTopupId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [topupMessage, setTopupMessage] = useState("");
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [topups, setTopups] = useState<{ id: string; userId: number; status: string; amountMinor: number }[]>([]);
 
@@ -82,6 +84,27 @@ export function PaidServiceSettingsAdmin() {
       setMessage(error instanceof Error ? error.message : "Не удалось сохранить цены");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function closeTopup(id: string) {
+    if (!confirm(`Счёт ${id}: вы проверили в GMPay поступления и убедились, что оплата отсутствует? Сайт повторно проверит статус счёта. Закрытие на сайте не отменяет счёт в GMPay.`)) return;
+    setClosingTopupId(id);
+    setTopupMessage("");
+    try {
+      const response = await fetch(`/api/admin/wallet-topups/${encodeURIComponent(id)}/close`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmed: true }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось закрыть счёт");
+      setTopups((current) => current.filter((topup) => topup.id !== id));
+      setTopupMessage("Счёт закрыт на сайте");
+    } catch (error) {
+      setTopupMessage(error instanceof Error ? error.message : "Не удалось закрыть счёт");
+    } finally {
+      setClosingTopupId(null);
     }
   }
 
@@ -162,13 +185,19 @@ export function PaidServiceSettingsAdmin() {
       </div>
       <div className="space-y-2 border-t border-[var(--line)] pt-4">
         <h3 className="font-semibold">Незавершённые пополнения</h3>
-        <p className="text-sm text-[var(--muted)]">Счета с ошибкой или частичной/избыточной оплатой требуют проверки в GMPay. Автоматического возврата нет.</p>
+        <p className="text-sm text-[var(--muted)]">Перед закрытием проверьте фактические поступления в GMPay: API не сообщает сумму поступивших средств. При полной или частичной оплате счёт закрывать нельзя. Автоматического возврата нет.</p>
+        {topupMessage && <p role="status" className="text-sm">{topupMessage}</p>}
         {topups.length === 0 && <p className="text-sm">Нет незавершённых пополнений.</p>}
         {topups.map((topup) => (
           <div key={topup.id} className="rounded-xl border border-[var(--line)] p-3 text-sm">
             <p>{formatServicePrice(topup.amountMinor)} USD · пользователь #{topup.userId}</p>
             <p>Счёт: {topup.id}</p>
             <p>{topup.status === "review" ? "Требует проверки" : topup.status === "creating" ? "Счёт создаётся" : "Ожидает оплаты"}</p>
+            {topup.status === "review" && (
+              <button type="button" className="btn btn-sm btn-secondary mt-2" disabled={closingTopupId !== null} onClick={() => void closeTopup(topup.id)}>
+                {closingTopupId === topup.id ? "Проверяем…" : "Проверить и закрыть"}
+              </button>
+            )}
           </div>
         ))}
       </div>
