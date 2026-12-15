@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { fetchSessionUser } from "@/lib/client-session";
 import { readJsonResponse } from "@/lib/client-json";
 import { formatServicePrice } from "@/lib/paid-service-pricing";
+import { PUBLIC_HEADER_LINKS } from "@/lib/header-links";
 import type { SessionUser } from "@/lib/types";
 
 const TELEGRAM_CHANNEL_URL = "https://t.me/leadsbuysell_ru";
@@ -210,9 +211,7 @@ export function Header() {
   }
 
   const links = [
-    { href: "/", label: "Главная" },
-    { href: "/catalog", label: "Каталог" },
-    { href: "/blog", label: "Блог" },
+    ...PUBLIC_HEADER_LINKS,
     ...(user
       ? [
           { href: "/dashboard", label: "Кабинет объявлений" },
@@ -363,6 +362,20 @@ export function Header() {
           </svg>
         </button>
       </div>
+
+      <noscript>
+        <nav aria-label="Основная навигация" className="container flex flex-wrap gap-1 pb-2 lg:hidden">
+          {PUBLIC_HEADER_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-[var(--muted)] hover:bg-[var(--hover-bg)]"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+      </noscript>
 
       {menuOpen && (
         <div

@@ -3,6 +3,7 @@ import { Manrope, Source_Serif_4 } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Header } from "@/components/Header";
+import { HeaderFallback } from "@/components/HeaderFallback";
 import { CurrentYear } from "@/components/CurrentYear";
 import { Analytics } from "@/components/Analytics";
 import { LEGAL_CONTACT_EMAIL, LEGAL_CONTACT_TELEGRAM } from "@/lib/legal";
@@ -65,7 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${manrope.variable} ${display.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Suspense fallback={<div className="h-16 border-b border-[var(--line)]" />}>
+        <Suspense fallback={<HeaderFallback />}>
           <Header />
         </Suspense>
         <Suspense fallback={null}>
