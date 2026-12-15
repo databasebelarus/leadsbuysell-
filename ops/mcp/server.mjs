@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { statfsSync } from "node:fs";
 import { promisify } from "node:util";
+import { pageAudit, robotsSitemapCheck, siteCrawl, checkLinks, sslAndHeaders } from "./seo.mjs";
 
 const execFileAsync = promisify(execFile);
 const GMPAY_URL = process.env.MCP_GMPAY_URL ?? "https://pay.leadsbuysell.ru/";
@@ -51,6 +52,43 @@ const tools = [
   {
     name: "backup_status",
     description: "Когда был последний успешный бэкап в Backblaze B2 и сколько снимков сохранено.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "page_audit",
+    description: "SEO-аудит одной страницы leadsbuysell.ru: код ответа, редиректы, title, description, H1, canonical, noindex, Open Graph, микроразметка, картинки без alt, ссылки, скорость.",
+    inputSchema: {
+      type: "object",
+      properties: { url: { type: "string", description: "Путь (например /blog) или полный адрес на leadsbuysell.ru. По умолчанию главная." } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "robots_sitemap_check",
+    description: "Проверяет robots.txt и sitemap.xml: содержимое, число адресов, выборку адресов на коды ответа.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "site_crawl",
+    description: "SEO-обход страниц из sitemap.xml: ошибки HTTP, редиректы, дубли title и description, отсутствие H1, canonical, noindex, медленные страницы.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "integer", minimum: 1, maximum: 100, description: "Сколько страниц проверить (по умолчанию 30, максимум 100)." } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "check_links",
+    description: "Проверяет внутренние ссылки страницы на битые (4xx/5xx) и редиректы.",
+    inputSchema: {
+      type: "object",
+      properties: { url: { type: "string", description: "Путь или адрес на leadsbuysell.ru. По умолчанию главная." } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ssl_and_headers",
+    description: "Срок SSL-сертификата, заголовки безопасности и кеширования, редиректы http→https и www→без www.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
 ];
@@ -131,11 +169,21 @@ const handlers = {
   site_status: siteStatus,
   services_status: servicesStatus,
   backup_status: backupStatus,
+  page_audit: pageAudit,
+  robots_sitemap_check: robotsSitemapCheck,
+  site_crawl: siteCrawl,
+  check_links: checkLinks,
+  ssl_and_headers: sslAndHeaders,
 };
 
-async function callTool(name) {
+async function callTool(name, args) {
   const handler = Object.hasOwn(handlers, name) ? handlers[name] : null;
-  return handler ? handler() : null;
+  if (!handler) return null;
+  try {
+    return await handler(args ?? {});
+  } catch (error) {
+    return { content: [{ type: "text", text: `Ошибка: ${error?.message ?? "неизвестная ошибка"}` }], isError: true };
+  }
 }
 
 async function handleMessage(message) {
@@ -158,7 +206,7 @@ async function handleMessage(message) {
     case "tools/list":
       return { jsonrpc: "2.0", id, result: { tools } };
     case "tools/call": {
-      const result = await callTool(params?.name);
+      const result = await callTool(params?.name, params?.arguments);
       if (!result) {
         return { jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown tool" } };
       }
