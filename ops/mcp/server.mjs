@@ -1,6 +1,13 @@
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { statfsSync } from "node:fs";
+import { promisify } from "node:util";
 
+const execFileAsync = promisify(execFile);
+const GMPAY_URL = process.env.MCP_GMPAY_URL ?? "https://pay.leadsbuysell.ru/";
+const BACKUP_STATUS_FILE = process.env.MCP_BACKUP_STATUS_FILE ?? "/var/lib/leadsbuysell-backup/status.json";
 const PORT = Number(process.env.MCP_PORT ?? 3100);
 const SECRET = process.env.MCP_SECRET ?? "";
 const SITE_URL = process.env.MCP_SITE_URL ?? "http://127.0.0.1:3000/";
@@ -36,10 +43,19 @@ const tools = [
     description: "Проверяет, отвечает ли сайт leadsbuysell, и возвращает HTTP-код и время ответа.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
+  {
+    name: "services_status",
+    description: "Состояние сервисов (сайт, MySQL, nginx, Docker, GMPay) и свободное место на диске.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "backup_status",
+    description: "Когда был последний успешный бэкап в Backblaze B2 и сколько снимков сохранено.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
 ];
 
-async function callTool(name) {
-  if (name !== "site_status") return null;
+async function siteStatus() {
   const started = Date.now();
   try {
     const response = await fetch(SITE_URL, { signal: AbortSignal.timeout(10_000) });
@@ -48,6 +64,78 @@ async function callTool(name) {
   } catch {
     return { content: [{ type: "text", text: "Сайт не отвечает" }], isError: true };
   }
+}
+
+async function unitState(unit) {
+  try {
+    const { stdout } = await execFileAsync("systemctl", ["is-active", unit], { timeout: 5000 });
+    return stdout.trim();
+  } catch (error) {
+    return typeof error.stdout === "string" && error.stdout.trim() ? error.stdout.trim() : "unknown";
+  }
+}
+
+async function httpState(url) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    return `HTTP ${response.status}`;
+  } catch {
+    return "не отвечает";
+  }
+}
+
+async function servicesStatus() {
+  const units = ["leadsbuysell", "mysql", "nginx", "docker", "leadsbuysell-mcp"];
+  const states = await Promise.all(units.map(unitState));
+  const lines = units.map((unit, index) => `${unit}: ${states[index]}`);
+  lines.push(`GMPay: ${await httpState(GMPAY_URL)}`);
+
+  const fsStat = statfsSync("/");
+  const total = fsStat.blocks * fsStat.bsize;
+  const free = fsStat.bavail * fsStat.bsize;
+  const gb = (bytes) => (bytes / 1024 ** 3).toFixed(1);
+  lines.push(`Диск /: свободно ${gb(free)} ГБ из ${gb(total)} ГБ (${Math.round((free / total) * 100)}% свободно)`);
+
+  const problems = states.some((state) => state !== "active");
+  return { content: [{ type: "text", text: lines.join("\n") }], isError: problems };
+}
+
+async function backupStatus() {
+  const lines = [];
+  try {
+    const raw = await readFile(BACKUP_STATUS_FILE, "utf8");
+    const data = JSON.parse(raw);
+    lines.push(`Последний успешный бэкап: ${data.lastSuccessAt}`);
+    lines.push(`Снимков ежедневных бэкапов в B2: ${data.dbSnapshotCount}`);
+    lines.push(`Самый свежий снимок: ${data.latestSnapshotAt}`);
+  } catch {
+    lines.push("Файл статуса бэкапа не найден или повреждён");
+  }
+
+  try {
+    const { stdout } = await execFileAsync(
+      "systemctl",
+      ["show", "leadsbuysell-backup.service", "-p", "Result", "-p", "ExecMainStartTimestamp", "-p", "ExecMainStatus"],
+      { timeout: 5000 },
+    );
+    lines.push(`Последний запуск службы:\n${stdout.trim()}`);
+  } catch {
+    lines.push("Не удалось прочитать состояние службы бэкапа");
+  }
+  lines.push(`Таймер бэкапа: ${await unitState("leadsbuysell-backup.timer")}`);
+
+  return { content: [{ type: "text", text: lines.join("\n") }] };
+}
+
+const handlers = {
+  site_status: siteStatus,
+  services_status: servicesStatus,
+  backup_status: backupStatus,
+};
+
+async function callTool(name) {
+  const handler = Object.hasOwn(handlers, name) ? handlers[name] : null;
+  return handler ? handler() : null;
 }
 
 async function handleMessage(message) {
