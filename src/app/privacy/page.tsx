@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import {
-  LEGAL_CONTACT_EMAIL,
-  LEGAL_DOCUMENTS_VERSION,
-} from "@/lib/legal";
+import { LegalContactEmail } from "@/components/LegalContactEmail";
+import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Политика конфиденциальности",
@@ -29,13 +27,7 @@ export default function PrivacyPage() {
           Политика описывает обработку данных при использовании LeadsBuySell.
           Оператор сайта — администрация сервиса LeadsBuySell. По вопросам
           персональных данных пишите на{" "}
-          <a
-            href={`mailto:${LEGAL_CONTACT_EMAIL}`}
-            className="font-semibold text-[var(--brand)]"
-          >
-            {LEGAL_CONTACT_EMAIL}
-          </a>
-          .
+          <LegalContactEmail className="font-semibold text-[var(--brand)]" />.
         </p>
       </header>
 
@@ -166,7 +158,8 @@ export default function PrivacyPage() {
             статьи и удаляются при удалении статьи.
           </p>
           <p>
-            Пользователь может обратиться по адресу {LEGAL_CONTACT_EMAIL} с
+            Пользователь может обратиться по адресу{" "}
+            <LegalContactEmail className="font-semibold text-[var(--brand)]" /> с
             запросом на доступ, исправление или удаление данных. Для защиты
             аккаунта Администрация может запросить подтверждение личности или
             владения аккаунтом. Удаление аккаунта может повлечь удаление
@@ -189,13 +182,8 @@ export default function PrivacyPage() {
           <h2 className="text-xl font-semibold">7. Обращения и изменения</h2>
           <p>
             Запросы по обработке персональных данных и жалобы направляйте на{" "}
-            <a
-              href={`mailto:${LEGAL_CONTACT_EMAIL}`}
-              className="font-semibold text-[var(--brand)]"
-            >
-              {LEGAL_CONTACT_EMAIL}
-            </a>
-            . Политика может обновляться; актуальная редакция и дата её
+            <LegalContactEmail className="font-semibold text-[var(--brand)]" />.
+            Политика может обновляться; актуальная редакция и дата её
             вступления в силу публикуются на этой странице.
           </p>
         </section>

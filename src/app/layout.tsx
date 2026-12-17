@@ -6,7 +6,8 @@ import { Header } from "@/components/Header";
 import { HeaderFallback } from "@/components/HeaderFallback";
 import { CurrentYear } from "@/components/CurrentYear";
 import { Analytics } from "@/components/Analytics";
-import { LEGAL_CONTACT_EMAIL, LEGAL_CONTACT_TELEGRAM } from "@/lib/legal";
+import { LegalContactEmail } from "@/components/LegalContactEmail";
+import { LEGAL_CONTACT_TELEGRAM } from "@/lib/legal";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -83,12 +84,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </p>
             <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
               <span>Связаться с администрацией:</span>
-              <a
-                href={`mailto:${LEGAL_CONTACT_EMAIL}`}
-                className="text-[var(--brand-name)] hover:opacity-75"
-              >
-                {LEGAL_CONTACT_EMAIL}
-              </a>
+              <LegalContactEmail className="text-[var(--brand-name)] hover:opacity-75" />
               <a
                 href={LEGAL_CONTACT_TELEGRAM}
                 target="_blank"

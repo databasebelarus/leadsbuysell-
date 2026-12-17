@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import {
-  LEGAL_CONTACT_EMAIL,
-  LEGAL_DOCUMENTS_VERSION,
-} from "@/lib/legal";
+import { LegalContactEmail } from "@/components/LegalContactEmail";
+import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Пользовательское соглашение",
@@ -40,12 +38,7 @@ export default function TermsPage() {
             покупке и продаже лидов. Сервис предоставляет администрация
             LeadsBuySell (далее — Администрация). Вопросы по работе сайта можно
             направлять на{" "}
-            <a
-              href={`mailto:${LEGAL_CONTACT_EMAIL}`}
-              className="font-semibold text-[var(--brand)]"
-            >
-              {LEGAL_CONTACT_EMAIL}
-            </a>
+            <LegalContactEmail className="font-semibold text-[var(--brand)]" />
             .
           </p>
           <p>
@@ -146,7 +139,7 @@ export default function TermsPage() {
             К отношениям применяется законодательство Российской Федерации,
             если обязательные нормы, применимые к конкретному пользователю,
             не требуют иного. Вопросы по соглашению и жалобы на объявления можно
-            направить на {LEGAL_CONTACT_EMAIL}.
+            направить на <LegalContactEmail className="font-semibold text-[var(--brand)]" />.
           </p>
         </section>
       </article>
