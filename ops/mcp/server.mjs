@@ -5,6 +5,16 @@ import { readFile } from "node:fs/promises";
 import { statfsSync } from "node:fs";
 import { promisify } from "node:util";
 import { pageAudit, robotsSitemapCheck, siteCrawl, checkLinks, sslAndHeaders } from "./seo.mjs";
+import {
+  serverHealth,
+  processesTop,
+  portsListening,
+  diskUsage,
+  systemUpdates,
+  timersStatus,
+  serviceLogs,
+  nginxLogs,
+} from "./system.mjs";
 
 const execFileAsync = promisify(execFile);
 const GMPAY_URL = process.env.MCP_GMPAY_URL ?? "https://pay.leadsbuysell.ru/";
@@ -91,6 +101,72 @@ const tools = [
     description: "Срок SSL-сертификата, заголовки безопасности и кеширования, редиректы http→https и www→без www.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
+  {
+    name: "server_health",
+    description: "Здоровье VDS: uptime, число ядер, load average, память, swap, число процессов и предупреждения о перегрузке.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "processes_top",
+    description: "Топ процессов сервера по потреблению памяти или CPU.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sort: { type: "string", enum: ["memory", "cpu"], description: "Сортировка: memory (по умолчанию) или cpu." },
+        limit: { type: "integer", minimum: 1, maximum: 30, description: "Сколько процессов показать (по умолчанию 10)." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ports_listening",
+    description: "Слушающие TCP-порты сервера с пометкой, локальный порт или публичный.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "disk_usage",
+    description: "Занятое место и иноды по файловым системам сервера.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "system_updates",
+    description: "Сколько пакетов ждёт обновления, сколько из них security, и требуется ли перезагрузка сервера.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "timers_status",
+    description: "Состояние systemd-таймеров: бэкап, certbot, apt и другие запланированные задачи.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "service_logs",
+    description: "Последние строки журнала systemd по выбранной службе (сайт, MySQL, nginx, Docker, бэкап, MCP).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        unit: {
+          type: "string",
+          enum: ["leadsbuysell", "leadsbuysell-mcp", "leadsbuysell-backup", "mysql", "nginx", "docker", "certbot"],
+          description: "Служба (по умолчанию leadsbuysell).",
+        },
+        lines: { type: "integer", minimum: 1, maximum: 300, description: "Сколько строк показать (по умолчанию 50)." },
+        errorsOnly: { type: "boolean", description: "Показать только ошибки." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "nginx_logs",
+    description: "Логи nginx: последние строки и сводка кодов ответов для access-лога.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["error", "access"], description: "Тип лога: error (по умолчанию) или access." },
+        lines: { type: "integer", minimum: 1, maximum: 300, description: "Сколько строк показать (по умолчанию 50)." },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 async function siteStatus() {
@@ -174,6 +250,14 @@ const handlers = {
   site_crawl: siteCrawl,
   check_links: checkLinks,
   ssl_and_headers: sslAndHeaders,
+  server_health: serverHealth,
+  processes_top: processesTop,
+  ports_listening: portsListening,
+  disk_usage: diskUsage,
+  system_updates: systemUpdates,
+  timers_status: timersStatus,
+  service_logs: serviceLogs,
+  nginx_logs: nginxLogs,
 };
 
 async function callTool(name, args) {
