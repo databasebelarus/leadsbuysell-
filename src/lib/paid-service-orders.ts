@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PaidService, PaidServiceOrder, Prisma } from "@/generated/prisma/client";
 import { createGmpayOrder, gmpayTestConfig, queryGmpayOrder, type GatewayOrder } from "@/lib/gmpay-test-gateway";
 import { sameGmpayAmount } from "@/lib/gmpay-signature";
-import { hasPlacementTime, newPlacementPeriod } from "@/lib/paid-placement";
+import { hasPlacementTime, newPlacementListingUpdate } from "@/lib/paid-placement";
 import { hasFreePlacementSlot, lockPlacementSlots } from "@/lib/paid-placement-slots";
 import { lockListing } from "@/lib/paid-service-locking";
 import { prisma } from "@/lib/prisma";
@@ -120,7 +120,7 @@ async function applyProviderState(orderId: string, provider: GatewayOrder): Prom
     const visible = listing.status === "approved" && !listing.isPaused;
     if (order.service === "placement") {
       await transaction.listing.update({
-        where: { id: listing.id }, data: newPlacementPeriod(now, visible, order.placementDurationDays),
+        where: { id: listing.id }, data: newPlacementListingUpdate(now, visible, order.placementDurationDays),
       });
     } else if (visible) {
       await transaction.listing.update({

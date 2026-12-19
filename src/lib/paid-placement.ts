@@ -27,6 +27,22 @@ export function newPlacementPeriod(now: Date, visible: boolean, durationDays: nu
   };
 }
 
+/**
+ * Рекламное размещение продлевает жизнь объявления: без этого оплаченный
+ * срок мог истечь вместе с удалением объявления по неактивности.
+ */
+export function newPlacementListingUpdate(
+  now: Date,
+  visible: boolean,
+  durationDays: number,
+): { paidPlacementUntil: Date; paidPlacementPausedAt: Date | null; lastRefreshedAt: Date } {
+  return {
+    paidPlacementUntil: new Date(now.getTime() + durationDays * DAY_MS),
+    paidPlacementPausedAt: visible ? null : now,
+    lastRefreshedAt: now,
+  };
+}
+
 export function parsePlacementDuration(value: unknown): number | undefined {
   if (typeof value !== "string" || !/^[1-9]\d{0,2}$/.test(value)) return undefined;
   const days = Number(value);

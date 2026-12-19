@@ -1,10 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { expiredDeletedWhere, notDeletedWhere } from "@/lib/deleted-listings";
-
-export const LISTING_INACTIVITY_RETENTION_MS = 31 * 24 * 60 * 60 * 1000;
+import { DEFAULT_LISTING_LIFETIME_DAYS, listingLifetimeCutoff } from "@/lib/listing-lifetime";
 
 export async function cleanupExpiredListings(now = new Date()) {
-  const cutoff = new Date(now.getTime() - LISTING_INACTIVITY_RETENTION_MS);
+  const settings = await prisma.paidServiceSettings.findUnique({
+    where: { id: 1 },
+    select: { listingLifetimeDays: true },
+  });
+  const days = settings?.listingLifetimeDays ?? DEFAULT_LISTING_LIFETIME_DAYS;
+  const cutoff = listingLifetimeCutoff(now, days);
   const result = await prisma.listing.deleteMany({
     where: {
       ...notDeletedWhere,

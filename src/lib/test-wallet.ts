@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type PaidService, type WalletTopup } from "@/generated/prisma/client";
 import { createGmpayOrder, gmpayTestConfig, queryGmpayOrder, type GatewayOrder } from "@/lib/gmpay-test-gateway";
 import { gmpayDecimalUnits, sameGmpayAmount } from "@/lib/gmpay-signature";
-import { hasPlacementTime, newPlacementPeriod } from "@/lib/paid-placement";
+import { hasPlacementTime, newPlacementListingUpdate } from "@/lib/paid-placement";
 import { hasFreePlacementSlot, lockPlacementSlots } from "@/lib/paid-placement-slots";
 import { lockListing } from "@/lib/paid-service-locking";
 import { PaidServiceError } from "@/lib/paid-service-orders";
@@ -495,7 +495,7 @@ export async function purchaseWithWallet(
     await transaction.listing.update({
       where: { id: listingId },
       data: service === "placement"
-        ? newPlacementPeriod(now, true, settings.placementDurationDays)
+        ? newPlacementListingUpdate(now, true, settings.placementDurationDays)
         : { sortAt: now, lastRefreshedAt: now, bumpedAt: now },
     });
     return transaction.walletTransaction.create({

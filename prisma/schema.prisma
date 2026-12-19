@@ -302,6 +302,7 @@ model PaidServiceSettings {
   placementSlots      Int?     @map("placement_slots")
   listingsPerCategoryLimit Int? @map("listings_per_category_limit")
   placementDurationDays Int    @default(10) @map("placement_duration_days")
+  listingLifetimeDays Int      @default(31) @map("listing_lifetime_days")
   walletTopupsEnabled Boolean  @default(true) @map("wallet_topups_enabled")
   updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
 

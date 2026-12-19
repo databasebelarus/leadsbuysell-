@@ -42,7 +42,10 @@ export async function PATCH(
         return NextResponse.json({ error: "Свободных мест в рекламном блоке нет" }, { status: 409 });
       }
     }
-    await transaction.listing.update({ where: { id: listingId }, data: { isPaidPlacement: body.isPaidPlacement } });
+    await transaction.listing.update({
+      where: { id: listingId },
+      data: { isPaidPlacement: body.isPaidPlacement, lastRefreshedAt: new Date() },
+    });
     return null;
   }, { isolationLevel: "ReadCommitted" });
   if (response) return response;

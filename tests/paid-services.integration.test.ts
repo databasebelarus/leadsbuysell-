@@ -90,6 +90,10 @@ test("test GMPay orders are reconciled and paid notifications are applied once",
     assert.ok(placed.paidPlacementUntil);
     assert.ok(placed.paidPlacementUntil.getTime() >= Date.now() + 7 * 86400_000 - 5000);
     assert.ok(placed.paidPlacementUntil.getTime() <= Date.now() + 7 * 86400_000);
+    assert.ok(
+      placed.lastRefreshedAt.getTime() >= Date.now() - 5000,
+      "paid placement must refresh the listing lifetime",
+    );
     assert.equal(await prisma.paidServiceReservation.count({ where: { listingId: 998001 } }), 0);
     await assert.rejects(() => reservePaidService(998001, 998001, "placement", "USD", 100));
     assert.equal((await notify(placement)).status, 200);
