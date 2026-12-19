@@ -13,6 +13,7 @@ import { TelegramListingControl } from "@/components/TelegramListingControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { fetchSessionUser } from "@/lib/client-session";
 import { formatCountryCode, formatDate, formatDateTime } from "@/lib/format";
+import { formatServicePrice } from "@/lib/paid-service-pricing";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
 type Tab =
@@ -39,6 +40,7 @@ type AdminUser = {
   lastLoginIp: string | null;
   lastLoginCountry: string | null;
   isOnline: boolean;
+  balanceMinor: number;
   _count: {
     listings: number;
     reportsFiled: number;
@@ -763,6 +765,9 @@ export default function AdminPage() {
                       >
                         {account.name}
                       </Link>
+                      <p className="mt-1 text-xs text-[var(--muted)]">
+                        На счете: {formatServicePrice(account.balanceMinor)} USD
+                      </p>
                     </td>
                     <td className="px-3 py-3 align-top">
                       <Link

@@ -7,6 +7,7 @@ import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { getSession } from "@/lib/auth";
 import { asLocationList, formatDate } from "@/lib/format";
+import { formatServicePrice } from "@/lib/paid-service-pricing";
 import { prisma } from "@/lib/prisma";
 
 export default async function AdminUserPage({
@@ -69,6 +70,7 @@ async function AdminUserDetails({
           category: { select: { name: true } },
         },
       },
+      wallet: { select: { balanceMinor: true } },
       _count: {
         select: {
           reportsFiled: true,
@@ -97,6 +99,9 @@ async function AdminUserDetails({
         </p>
         <p className="text-sm text-[var(--muted)]">
           Объявлений: {user.listings.length}
+        </p>
+        <p className="text-sm font-semibold">
+          На счете: {formatServicePrice(user.wallet?.balanceMinor ?? 0)} USD
         </p>
         <p className="text-sm text-[var(--muted)]">
           Жалоб подал: {user._count.reportsFiled} · Жалоб на него: {user._count.reportsReceived}

@@ -63,6 +63,7 @@ export async function GET(request: Request) {
         lastLoginIp: true,
         lastLoginCountry: true,
         lastActiveAt: true,
+        wallet: { select: { balanceMinor: true } },
         _count: {
           select: {
             listings: true,
@@ -75,8 +76,9 @@ export async function GET(request: Request) {
     prisma.user.count({ where }),
   ]);
   const onlineAfter = Date.now() - ONLINE_WINDOW_MS;
-  const usersWithPresence = users.map(({ lastActiveAt, ...account }) => ({
+  const usersWithPresence = users.map(({ lastActiveAt, wallet, ...account }) => ({
     ...account,
+    balanceMinor: wallet?.balanceMinor ?? 0,
     isOnline: lastActiveAt !== null && lastActiveAt.getTime() >= onlineAfter,
   }));
   const sortMultiplier = direction === "asc" ? 1 : -1;
