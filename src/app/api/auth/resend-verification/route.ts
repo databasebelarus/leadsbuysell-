@@ -3,15 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { badRequest } from "@/lib/auth";
 import { resendVerificationSchema } from "@/lib/validations";
 import {
-  createEmailVerificationToken,
-  EMAIL_VERIFICATION_RESEND_COOLDOWN_MS,
-  EMAIL_VERIFICATION_TOKEN_TTL_MS,
   EmailConfigurationError,
   type EmailConfiguration,
   getEmailConfiguration,
-  hashEmailVerificationToken,
-  sendEmailVerification,
 } from "@/lib/email-verification";
+import { issueVerificationEmail } from "@/lib/verification-email";
 import {
   cleanupExpiredUnverifiedAccounts,
   UNVERIFIED_ACCOUNT_RETENTION_MS,
@@ -66,46 +62,8 @@ export async function POST(request: Request) {
     return NextResponse.json(GENERIC_RESPONSE);
   }
 
-  const cutoff = new Date(now.getTime() - EMAIL_VERIFICATION_RESEND_COOLDOWN_MS);
-  const token = createEmailVerificationToken();
-  const tokenHash = hashEmailVerificationToken(token);
-  const maySend = await prisma.$transaction(async (transaction) => {
-    const claimed = await transaction.user.updateMany({
-      where: {
-        id: user.id,
-        emailVerifiedAt: null,
-        isBlocked: false,
-        OR: [
-          { verificationEmailSentAt: null },
-          { verificationEmailSentAt: { lt: cutoff } },
-        ],
-      },
-      data: { verificationEmailSentAt: now },
-    });
-
-    if (claimed.count !== 1) return false;
-
-    await transaction.emailVerificationToken.deleteMany({
-      where: { userId: user.id },
-    });
-    await transaction.emailVerificationToken.deleteMany({
-      where: { expiresAt: { lte: now } },
-    });
-    await transaction.emailVerificationToken.create({
-      data: {
-        userId: user.id,
-        tokenHash,
-        expiresAt: new Date(now.getTime() + EMAIL_VERIFICATION_TOKEN_TTL_MS),
-      },
-    });
-
-    return true;
-  });
-
-  if (!maySend) return NextResponse.json(GENERIC_RESPONSE);
-
   try {
-    await sendEmailVerification(emailConfiguration, user.email, token);
+    await issueVerificationEmail(emailConfiguration, user.id, user.email, now);
   } catch (error) {
     console.error("Failed to resend verification email", error);
     return NextResponse.json(

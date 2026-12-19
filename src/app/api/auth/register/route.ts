@@ -12,6 +12,8 @@ import {
   sendEmailVerification,
 } from "@/lib/email-verification";
 import { cleanupExpiredUnverifiedAccounts } from "@/lib/unverified-account-cleanup";
+import { decideRegistration } from "@/lib/registration";
+import { issueVerificationEmail } from "@/lib/verification-email";
 import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal";
 
 export async function POST(request: Request) {
@@ -24,8 +26,12 @@ export async function POST(request: Request) {
   const { name, password } = parsed.data;
   const email = parsed.data.email.toLowerCase();
   await cleanupExpiredUnverifiedAccounts(email);
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, emailVerifiedAt: true, isBlocked: true },
+  });
+  const decision = decideRegistration(existing);
+  if (decision === "reject") {
     return badRequest("Email уже зарегистрирован");
   }
 
@@ -40,6 +46,36 @@ export async function POST(request: Request) {
       );
     }
     throw error;
+  }
+
+  if (decision === "resend-verification" && existing) {
+    try {
+      const result = await issueVerificationEmail(
+        emailConfiguration,
+        existing.id,
+        email,
+      );
+      if (result === "cooldown") {
+        return NextResponse.json({
+          message:
+            "Письмо уже отправлено. Проверьте почту и папку «Спам», новое письмо можно запросить через минуту.",
+          emailPending: true,
+        });
+      }
+    } catch (error) {
+      console.error("Failed to resend verification email on registration", error);
+      return NextResponse.json(
+        {
+          error: "Аккаунт уже создан, но письмо не отправилось. Запросите его повторно.",
+          emailPending: true,
+        },
+        { status: 502 },
+      );
+    }
+    return NextResponse.json({
+      message: "Письмо отправлено повторно. Подтвердите email, чтобы войти.",
+      emailPending: true,
+    });
   }
 
   const token = createEmailVerificationToken();
