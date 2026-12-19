@@ -49,6 +49,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
         title: true,
         excerpt: true,
         coverImage: true,
+        coverImageAlt: true,
         publishedAt: true,
         readingTimeMin: true,
       },
@@ -103,7 +104,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
                 >
                   <Image
                     src={post.coverImage}
-                    alt=""
+                    alt={post.coverImageAlt || post.title}
                     width={1200}
                     height={630}
                     unoptimized
