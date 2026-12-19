@@ -133,13 +133,13 @@ export function UserReportsAdmin() {
               <div className="grid gap-2 text-sm sm:grid-cols-2">
                 <p>
                   <span className="text-[var(--muted)]">От кого: </span>
-                  <Link href={`/users/${report.reporter.id}`} target="_blank" className="font-semibold hover:underline">
+                  <Link href={`/admin/users/${report.reporter.id}`} target="_blank" className="font-semibold hover:underline">
                     {report.reporter.name} ({report.reporter.email})
                   </Link>
                 </p>
                 <p>
                   <span className="text-[var(--muted)]">На кого: </span>
-                  <Link href={`/users/${report.reported.id}`} target="_blank" className="font-semibold hover:underline">
+                  <Link href={`/admin/users/${report.reported.id}`} target="_blank" className="font-semibold hover:underline">
                     {report.reported.name} ({report.reported.email})
                   </Link>
                 </p>

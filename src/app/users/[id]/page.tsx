@@ -92,7 +92,13 @@ export default async function UserPage({ params, searchParams }: UserPageProps) 
         <h2 className="text-xl font-semibold">Объявления пользователя</h2>
         {listings.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            {listings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
+            {listings.map((listing) => (
+              <ListingCard
+                key={listing.id}
+                listing={listing}
+                isAdmin={session?.role === "admin"}
+              />
+            ))}
           </div>
         ) : (
           <p className="card-surface p-5 text-[var(--muted)]">Активных объявлений пока нет.</p>

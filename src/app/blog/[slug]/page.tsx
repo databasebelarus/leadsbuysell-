@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BlogViewTracker } from "@/components/BlogViewTracker";
 import { ListingCard } from "@/components/ListingCard";
+import { getSession } from "@/lib/auth";
 import {
   formatBlogTitle,
   parseBlogFaq,
@@ -69,7 +70,7 @@ export default async function BlogArticlePage({ params }: ArticlePageProps) {
   const post = await findPublishedPost(slug);
   if (!post) notFound();
 
-  const [category, relatedPosts] = await Promise.all([
+  const [category, relatedPosts, session] = await Promise.all([
     post.nicheCategorySlug
       ? prisma.category.findUnique({
           where: { slug: post.nicheCategorySlug },
@@ -82,7 +83,9 @@ export default async function BlogArticlePage({ params }: ArticlePageProps) {
       orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       take: 3,
     }),
+    getSession(),
   ]);
+  const isAdmin = session?.role === "admin";
 
   const [rawListings, articleChunks] = await Promise.all([
     category
@@ -221,7 +224,7 @@ export default async function BlogArticlePage({ params }: ArticlePageProps) {
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 {listings.map((listing) => (
-                  <ListingCard key={listing.id} listing={listing} compact />
+                  <ListingCard key={listing.id} listing={listing} isAdmin={isAdmin} compact />
                 ))}
               </div>
               <Link

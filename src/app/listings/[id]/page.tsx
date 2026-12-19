@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/format";
 import { listingPublicInclude, serializeListing } from "@/lib/listings";
 import { pickSimilarBuys } from "@/lib/matching";
 import { prisma } from "@/lib/prisma";
+import { userProfileHref } from "@/lib/user-links";
 import type { Listing } from "@/lib/types";
 
 type ListingDetailPageProps = {
@@ -211,7 +212,7 @@ export default async function ListingDetailPage({
               <p className="break-words text-sm text-[var(--muted)]">
                 Автор:{" "}
                 {listing.status === "approved" && !listing.isPaused ? (
-                  <Link href={`/users/${listing.user.id}`} className="listing-author-link font-semibold">
+                  <Link href={userProfileHref(listing.user.id, isAdmin)} className="listing-author-link font-semibold">
                     {listing.user.name}
                   </Link>
                 ) : listing.user.name}

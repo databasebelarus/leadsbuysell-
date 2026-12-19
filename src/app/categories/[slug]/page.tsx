@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ListingCard } from "@/components/ListingCard";
+import { getSession } from "@/lib/auth";
 import { listingActivityOrder, listingPublicInclude, serializeListing } from "@/lib/listings";
 import { CATEGORY_PAGE_SIZE, isPageOutOfRange, parsePage } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
@@ -100,7 +101,7 @@ export default async function CategoryPage({
   const totalPages = Math.ceil(total / CATEGORY_PAGE_SIZE);
   if (isPageOutOfRange(page, total, CATEGORY_PAGE_SIZE)) notFound();
 
-  const [rawListings, otherCategories] = await Promise.all([
+  const [rawListings, otherCategories, session] = await Promise.all([
     prisma.listing.findMany({
       where: { ...activeListingWhere, categoryId: category.id },
       include: listingPublicInclude,
@@ -116,7 +117,9 @@ export default async function CategoryPage({
       select: { name: true, slug: true },
       orderBy: { name: "asc" },
     }),
+    getSession(),
   ]);
+  const isAdmin = session?.role === "admin";
 
   const listings: Listing[] = rawListings.map((listing) => ({
     ...serializeListing(listing),
@@ -153,7 +156,7 @@ export default async function CategoryPage({
         <section aria-label={`Объявления: ${category.name}`} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             {listings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+              <ListingCard key={listing.id} listing={listing} isAdmin={isAdmin} />
             ))}
           </div>
 

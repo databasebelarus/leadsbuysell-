@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Listing } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { isPaidPlacementActive } from "@/lib/paid-placement";
+import { userProfileHref } from "@/lib/user-links";
 import { AdminListingControls } from "./AdminListingControls";
 import { TypeBadge } from "./StatusBadge";
 
@@ -76,7 +77,7 @@ export function ListingCard({
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
           {listing.status === "approved" && !listing.isPaused ? (
-            <Link href={`/users/${listing.user.id}`} className="listing-author-link font-semibold">
+            <Link href={userProfileHref(listing.user.id, isAdmin)} className="listing-author-link font-semibold">
               {listing.user.name}
             </Link>
           ) : (
