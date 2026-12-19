@@ -40,7 +40,11 @@ export default async function HomePage({
   await connection();
   const query = await searchParams;
   const type = query.type === "buy" || query.type === "sell" ? query.type : "";
-  const activeListingWhere = { status: "approved" as const, isPaused: false };
+  const activeListingWhere = {
+    status: "approved" as const,
+    isPaused: false,
+    deletedAt: null,
+  };
   const [categories, paidPlacementResult, initialResult, session, announcement] =
     await Promise.all([
       prisma.category.findMany({

@@ -138,7 +138,7 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
       <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">Кошелёк</h2>
       {wallet && <>
         <p>Баланс: <strong>{formatServicePrice(wallet.balanceMinor)} USD</strong></p>
-        <p className="text-sm text-[var(--muted)]">Пополнение в USDT. Вывод средств — только через обращение к администратору сайта; спорные платежи рассматривает администратор.</p>
+        <p className="text-sm text-[var(--muted)]">Пополнение в USDT — доступны разные сети пополнения. При проблемах с платежами обращайтесь в поддержку. Вывод с площадки осуществляется в ручном режиме: для вывода свяжитесь с администрацией площадки.</p>
         {!wallet.enabled && (
           <p role="status" className="rounded-xl bg-[var(--warn-soft)] px-3 py-2 text-sm text-[var(--warn)]">
             Пополнение временно недоступно

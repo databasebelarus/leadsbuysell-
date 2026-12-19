@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./prisma";
 import { locationsOverlap, parseLocations } from "./locations";
+import { notDeletedWhere } from "./deleted-listings";
 
 export const listingPublicInclude = {
   category: { select: { id: true, name: true, slug: true } },
@@ -33,11 +34,12 @@ type ListingWithContacts = {
   contentUpdatedAt: Date | null;
   paidPlacementUntil?: Date | null;
   paidPlacementPausedAt?: Date | null;
+  deletedAt?: Date | null;
 };
 type ListingContactKeys = Exclude<
   keyof ListingWithContacts,
   "locations" | "sortAt" | "lastRefreshedAt" | "contentUpdatedAt" |
-  "paidPlacementUntil" | "paidPlacementPausedAt"
+  "paidPlacementUntil" | "paidPlacementPausedAt" | "deletedAt"
 >;
 
 export function serializeListing<T extends ListingWithContacts>(
@@ -57,6 +59,7 @@ export function serializeListing<T extends ListingWithContacts>(
     contentUpdatedAt,
     paidPlacementUntil,
     paidPlacementPausedAt,
+    deletedAt,
     ...publicListing
   } = listing;
   void sortAt;
@@ -68,6 +71,7 @@ export function serializeListing<T extends ListingWithContacts>(
     locations: parseLocations(locations),
     paidPlacementUntil: paidPlacementUntil?.toISOString() ?? null,
     paidPlacementPausedAt: paidPlacementPausedAt?.toISOString() ?? null,
+    deletedAt: deletedAt?.toISOString() ?? null,
     contactTelegram: includeContacts ? contactTelegram : null,
     contactPhone: includeContacts ? contactPhone : null,
     contactEmail: includeContacts ? contactEmail : null,
@@ -88,13 +92,19 @@ type ListFilters = {
   offset?: number;
   includeContacts?: boolean;
   order?: "activity" | "created";
+  includeDeleted?: boolean;
+  onlyDeleted?: boolean;
 };
 
 export async function queryListings(filters: ListFilters) {
   const limit = Math.min(Math.max(filters.limit ?? 12, 1), 50);
   const offset = Math.max(filters.offset ?? 0, 0);
 
-  const where: Prisma.ListingWhereInput = {};
+  const where: Prisma.ListingWhereInput = filters.onlyDeleted
+    ? { deletedAt: { not: null } }
+    : filters.includeDeleted
+      ? {}
+      : { ...notDeletedWhere };
   if (filters.status) where.status = filters.status;
   if (filters.isPaused !== undefined) where.isPaused = filters.isPaused;
   if (filters.isPaidPlacement !== undefined) {

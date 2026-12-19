@@ -42,9 +42,10 @@ export async function generateMetadata({
       description: true,
       status: true,
       isPaused: true,
+      deletedAt: true,
     },
   });
-  if (!listing || listing.status !== "approved" || listing.isPaused) {
+  if (!listing || listing.status !== "approved" || listing.isPaused || listing.deletedAt) {
     return {
       title: "Объявление недоступно",
       robots: { index: false, follow: false },
@@ -91,9 +92,9 @@ export default async function ListingDetailPage({
   const session = await getSession();
   const isAdmin = session?.role === "admin";
   const canView =
-    (listing.status === "approved" && !listing.isPaused) ||
-    session?.id === listing.userId ||
-    isAdmin;
+    (listing.status === "approved" && !listing.isPaused && !listing.deletedAt) ||
+    (session?.id === listing.userId && !listing.deletedAt) ||
+    (isAdmin && !listing.deletedAt);
   if (!canView) notFound();
 
   const serialized = serializeListing(listing);
@@ -101,12 +102,12 @@ export default async function ListingDetailPage({
   let similar: Listing[] = [];
   if (
     listing.type === "sell" &&
-    ((listing.status === "approved" && !listing.isPaused) ||
-      session?.id === listing.userId ||
-      isAdmin)
+    ((listing.status === "approved" && !listing.isPaused && !listing.deletedAt) ||
+      (session?.id === listing.userId && !listing.deletedAt) ||
+      (isAdmin && !listing.deletedAt))
   ) {
     const buys = await prisma.listing.findMany({
-      where: { type: "buy", status: "approved", isPaused: false },
+      where: { type: "buy", status: "approved", isPaused: false, deletedAt: null },
       include: listingPublicInclude,
       take: 80,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],

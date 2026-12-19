@@ -14,6 +14,7 @@ export const instant = false;
 const activeListingWhere = {
   status: "approved" as const,
   isPaused: false,
+  deletedAt: null,
 };
 
 type CategoryPageProps = {

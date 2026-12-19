@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PasswordField } from "@/components/PasswordField";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -99,12 +100,11 @@ export default function RegisterPage() {
         </div>
         <div className="field">
           <label htmlFor="password">Пароль</label>
-          <input
+          <PasswordField
             id="password"
-            type="password"
             autoComplete="new-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
             required
             minLength={6}
           />

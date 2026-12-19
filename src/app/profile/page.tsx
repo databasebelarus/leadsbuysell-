@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PasswordField } from "@/components/PasswordField";
 import { SITE_TIME_ZONE } from "@/lib/format";
 
 type Profile = {
@@ -179,23 +180,21 @@ export default function ProfilePage() {
         </h2>
         <div className="field">
           <label htmlFor="currentPassword">Текущий пароль</label>
-          <input
+          <PasswordField
             id="currentPassword"
-            type="password"
             autoComplete="current-password"
             value={currentPassword}
-            onChange={(event) => setCurrentPassword(event.target.value)}
+            onChange={setCurrentPassword}
             required
           />
         </div>
         <div className="field">
           <label htmlFor="newPassword">Новый пароль</label>
-          <input
+          <PasswordField
             id="newPassword"
-            type="password"
             autoComplete="new-password"
             value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
+            onChange={setNewPassword}
             minLength={6}
             maxLength={100}
             required
@@ -203,12 +202,11 @@ export default function ProfilePage() {
         </div>
         <div className="field">
           <label htmlFor="confirmPassword">Повторите новый пароль</label>
-          <input
+          <PasswordField
             id="confirmPassword"
-            type="password"
             autoComplete="new-password"
             value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
+            onChange={setConfirmPassword}
             minLength={6}
             maxLength={100}
             required

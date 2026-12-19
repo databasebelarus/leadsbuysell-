@@ -33,6 +33,7 @@ export const metadata: Metadata = {
 const activeListingWhere = {
   status: "approved" as const,
   isPaused: false,
+  deletedAt: null,
 };
 
 type CatalogPageProps = {

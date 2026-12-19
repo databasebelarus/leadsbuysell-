@@ -55,7 +55,7 @@ export async function register() {
   }
 
   if (!globalForCleanup.expiredListingCleanupTimer) {
-    const { cleanupExpiredListings } = await import(
+    const { cleanupExpiredListings, purgeExpiredDeletedListings } = await import(
       "@/lib/expired-listing-cleanup"
     );
     const runCleanup = () => {
@@ -67,6 +67,15 @@ export async function register() {
         })
         .catch((error: unknown) => {
           console.error("Failed to clean up expired listings", error);
+        });
+      void purgeExpiredDeletedListings()
+        .then((purgedCount) => {
+          if (purgedCount > 0) {
+            console.info(`Purged ${purgedCount} deleted listing(s) past retention`);
+          }
+        })
+        .catch((error: unknown) => {
+          console.error("Failed to purge deleted listings", error);
         });
     };
 

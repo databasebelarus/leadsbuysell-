@@ -85,7 +85,18 @@ export async function DELETE(
     if (await transaction.paidServiceReservation.count({ where: { listingId } })) {
       return { error: NextResponse.json({ error: "Удаление недоступно, пока есть незавершённый платёж" }, { status: 409 }) };
     }
-    await transaction.listing.delete({ where: { id: listingId } });
+    await transaction.listing.update({
+      where: { id: listingId },
+      data: {
+        deletedAt: new Date(),
+        status: "rejected",
+        isPaused: false,
+        isPaidPlacement: false,
+        paidPlacementUntil: null,
+        paidPlacementPausedAt: null,
+        rejectionReason: null,
+      },
+    });
     return { existing };
   });
   if ("error" in result) return result.error;

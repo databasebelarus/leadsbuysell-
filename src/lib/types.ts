@@ -25,6 +25,7 @@ export type Listing = {
   bumpedAt: string | null;
   viewCount: number;
   rejectionReason: string | null;
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   category: { id: number; name: string; slug: string };

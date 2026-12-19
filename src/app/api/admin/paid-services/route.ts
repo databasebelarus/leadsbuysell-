@@ -7,6 +7,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { countActivePlacements } from "@/lib/paid-placement-slots";
 import { DEFAULT_PLACEMENT_DURATION_DAYS, parsePlacementDuration } from "@/lib/paid-placement";
+import { parseListingsPerCategoryLimit } from "@/lib/listing-limits";
 
 const MAX_PLACEMENT_SLOTS = 100;
 
@@ -51,6 +52,10 @@ export async function GET() {
     placementPrice: settings?.placementPriceMinor == null ? "" : formatServicePrice(settings.placementPriceMinor),
     bumpPrice: settings?.bumpPriceMinor == null ? "" : formatServicePrice(settings.bumpPriceMinor),
     placementSlots: settings?.placementSlots == null ? "" : String(settings.placementSlots),
+    listingsPerCategoryLimit:
+      settings?.listingsPerCategoryLimit == null
+        ? ""
+        : String(settings.listingsPerCategoryLimit),
     placementDurationDays: String(settings?.placementDurationDays ?? DEFAULT_PLACEMENT_DURATION_DAYS),
     walletTopupsEnabled: settings?.walletTopupsEnabled ?? true,
     usedSlots,
@@ -67,6 +72,7 @@ export async function PUT(request: Request) {
   if (!body || typeof body !== "object" || !("currency" in body) ||
       !("placementPrice" in body) || !("bumpPrice" in body) ||
       !("placementSlots" in body) || !("placementDurationDays" in body) || !("walletTopupsEnabled" in body) ||
+      !("listingsPerCategoryLimit" in body) ||
       body.currency !== "USD" || typeof body.walletTopupsEnabled !== "boolean") {
     return badRequest("Пока поддерживаются только цены в USD");
   }
@@ -83,6 +89,12 @@ export async function PUT(request: Request) {
   if (placementDurationDays === undefined) {
     return badRequest("Срок размещения — целое число от 1 до 365 дней");
   }
+  const listingsPerCategoryLimit = parseListingsPerCategoryLimit(
+    body.listingsPerCategoryLimit,
+  );
+  if (listingsPerCategoryLimit === undefined) {
+    return badRequest("Лимит объявлений в категории — целое число от 1 до 100 или пустое поле");
+  }
   await prisma.paidServiceSettings.upsert({
     where: { id: 1 },
     create: {
@@ -93,6 +105,7 @@ export async function PUT(request: Request) {
       placementSlots,
       placementDurationDays,
       walletTopupsEnabled: body.walletTopupsEnabled,
+      listingsPerCategoryLimit,
     },
     update: {
       currency: body.currency,
@@ -101,6 +114,7 @@ export async function PUT(request: Request) {
       placementSlots,
       placementDurationDays,
       walletTopupsEnabled: body.walletTopupsEnabled,
+      listingsPerCategoryLimit,
     },
   });
   return NextResponse.json({ ok: true });

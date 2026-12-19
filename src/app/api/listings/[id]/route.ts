@@ -7,6 +7,8 @@ import { notifyListingIndexNow } from "@/lib/indexnow";
 import { lockListing } from "@/lib/paid-service-locking";
 import { hasPlacementTime, transitionPlacementPeriod } from "@/lib/paid-placement";
 import { enqueueModerationNotification } from "@/lib/telegram-moderation";
+import { checkCategoryLimit } from "@/lib/listing-category-limit";
+import { DELETED_LISTING_RETENTION_MS } from "@/lib/deleted-listings";
 
 export async function GET(
   _request: Request,
@@ -139,6 +141,22 @@ export async function PUT(
     });
     if (!existing) return { error: NextResponse.json({ error: "Не найдено" }, { status: 404 }) };
     if (existing.userId !== user!.id && user!.role !== "admin") return { error: forbidden() };
+    if (existing.deletedAt) {
+      return { error: badRequest("Объявление удалено и не подлежит восстановлению") };
+    }
+    const limitCheck = await checkCategoryLimit(
+      transaction,
+      existing.userId,
+      data.categoryId,
+      listingId,
+    );
+    if (!limitCheck.allowed) {
+      return {
+        error: badRequest(
+          `В этой категории можно разместить не более ${limitCheck.limit} объявлений. Сейчас у вас ${limitCheck.used}.`,
+        ),
+      };
+    }
     const now = new Date();
     const listing = await transaction.listing.update({
       where: { id: listingId },
@@ -201,7 +219,19 @@ export async function DELETE(
     if (pending) {
       return { error: NextResponse.json({ error: "Удаление недоступно, пока есть незавершённый платёж" }, { status: 409 }) };
     }
-    await transaction.listing.delete({ where: { id: listingId } });
+    const now = new Date();
+    await transaction.listing.update({
+      where: { id: listingId },
+      data: {
+        deletedAt: now,
+        status: "rejected",
+        isPaused: false,
+        isPaidPlacement: false,
+        paidPlacementUntil: null,
+        paidPlacementPausedAt: null,
+        rejectionReason: null,
+      },
+    });
     return { existing };
   });
   if ("error" in result) return result.error;
@@ -209,5 +239,8 @@ export async function DELETE(
   if (existing.status === "approved" && !existing.isPaused) {
     await notifyListingIndexNow(listingId, [existing.category.slug]);
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    retentionDays: Math.round(DELETED_LISTING_RETENTION_MS / (24 * 60 * 60 * 1000)),
+  });
 }

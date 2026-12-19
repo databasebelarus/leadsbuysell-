@@ -4,6 +4,7 @@ import { requireUser, badRequest } from "@/lib/auth";
 import { listingSchema } from "@/lib/validations";
 import { queryListings, serializeListing } from "@/lib/listings";
 import { enqueueModerationNotification } from "@/lib/telegram-moderation";
+import { checkCategoryLimit } from "@/lib/listing-category-limit";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
   const limit = Number(searchParams.get("limit") ?? 12);
   const offset = Number(searchParams.get("offset") ?? 0);
   const mine = searchParams.get("mine") === "1";
+  const deleted = searchParams.get("deleted") === "1";
   const status = searchParams.get("status") as
     | "pending"
     | "approved"
@@ -39,8 +41,8 @@ export async function GET(request: Request) {
     categoryId: categoryId ? Number(categoryId) : undefined,
     locations,
     q,
-    status: mine ? status ?? undefined : "approved",
-    isPaused: mine ? undefined : false,
+    status: mine && !deleted ? status ?? undefined : deleted ? undefined : "approved",
+    isPaused: mine || deleted ? undefined : false,
     isPaidPlacement:
       isPaidPlacementParam === "true"
         ? true
@@ -51,6 +53,8 @@ export async function GET(request: Request) {
     limit: Number.isFinite(limit) ? limit : 12,
     offset: Number.isFinite(offset) ? offset : 0,
     includeContacts,
+    includeDeleted: deleted,
+    onlyDeleted: deleted,
   });
 
   return NextResponse.json(result, {
@@ -75,6 +79,17 @@ export async function POST(request: Request) {
 
   const data = parsed.data;
   const listing = await prisma.$transaction(async (transaction) => {
+    const limitCheck = await checkCategoryLimit(
+      transaction,
+      user!.id,
+      data.categoryId,
+    );
+    if (!limitCheck.allowed) {
+      return {
+        limitError: `В этой категории можно разместить не более ${limitCheck.limit} объявлений. Сейчас у вас ${limitCheck.used}.`,
+        created: null,
+      };
+    }
     const created = await transaction.listing.create({
       data: {
         userId: user!.id,
@@ -95,11 +110,15 @@ export async function POST(request: Request) {
       },
     });
     await enqueueModerationNotification(transaction, created.id, false);
-    return created;
+    return { created, limitError: null };
   });
 
+  if (listing.limitError || !listing.created) {
+    return badRequest(listing.limitError ?? "Не удалось создать объявление");
+  }
+
   return NextResponse.json(
-    { listing: serializeListing(listing, true) },
+    { listing: serializeListing(listing.created, true) },
     { status: 201 },
   );
 }

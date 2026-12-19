@@ -2,11 +2,16 @@ import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/site";
+import { notDeletedWhere } from "@/lib/deleted-listings";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
 
-  const publicListingWhere = { status: "approved" as const, isPaused: false };
+  const publicListingWhere = {
+    status: "approved" as const,
+    isPaused: false,
+    ...notDeletedWhere,
+  };
   const [categories, listings, blogPosts] = await Promise.all([
     prisma.category.findMany({
       where: { listings: { some: publicListingWhere } },

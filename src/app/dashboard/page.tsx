@@ -20,8 +20,9 @@ export default function DashboardPage() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [listings, setListings] = useState<Listing[]>([]);
+  const [deletedListings, setDeletedListings] = useState<Listing[]>([]);
   const [selectedListingStatus, setSelectedListingStatus] =
-    useState<Listing["status"]>("pending");
+    useState<Listing["status"] | "deleted">("pending");
   const [isListingFormOpen, setIsListingFormOpen] = useState(false);
   const [editing, setEditing] = useState<Listing | null>(null);
   const listingFormRef = useRef<HTMLDivElement>(null);
@@ -41,13 +42,15 @@ export default function DashboardPage() {
     }
     setUser(me);
 
-    const [cats, mine] = await Promise.all([
+    const [cats, mine, removed] = await Promise.all([
       fetch("/api/categories").then((r) => r.json()),
       fetch("/api/listings?mine=1&limit=50").then((r) => r.json()),
+      fetch("/api/listings?mine=1&deleted=1&limit=50").then((r) => r.json()),
     ]);
 
     setCategories(cats.categories ?? []);
     setListings(mine.items ?? []);
+    setDeletedListings(removed.items ?? []);
     try {
       const response = await fetch("/api/paid-services", { cache: "no-store" });
       const data = await response.json();
@@ -104,7 +107,7 @@ export default function DashboardPage() {
   }, [editing, isListingFormOpen]);
 
   const listingGroups: {
-    status: Listing["status"];
+    status: Listing["status"] | "deleted";
     title: string;
     emptyMessage: string;
     listings: Listing[];
@@ -127,13 +130,19 @@ export default function DashboardPage() {
       emptyMessage: "Нет отклоненных объявлений.",
       listings: listings.filter((listing) => listing.status === "rejected"),
     },
+    {
+      status: "deleted",
+      title: "Удалённые",
+      emptyMessage: "Нет удалённых объявлений.",
+      listings: deletedListings,
+    },
   ];
   const activeListingGroup = listingGroups.find(
     (group) => group.status === selectedListingStatus,
   );
 
   async function removeListing(id: number) {
-    if (!confirm("Удалить объявление? Оставшийся оплаченный срок размещения будет потерян.")) return;
+    if (!confirm("Удалить объявление? Оно переместится в раздел «Удалённые» и будет храниться 30 дней без возможности восстановления. Оставшийся оплаченный срок размещения будет потерян.")) return;
     try {
       const response = await fetch(`/api/listings/${id}`, { method: "DELETE" });
       const data = await response.json();
@@ -145,6 +154,30 @@ export default function DashboardPage() {
   }
 
   function renderListing(listing: Listing) {
+    const isDeleted = Boolean(listing.deletedAt);
+    if (isDeleted) {
+      return (
+        <article key={listing.id} className="card-surface space-y-3 p-4 opacity-80">
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="flex flex-wrap gap-2">
+              <TypeBadge type={listing.type} />
+              <span className="chip">{listing.category.name}</span>
+              <span className="chip badge-rejected">Удалено</span>
+            </div>
+          </div>
+          <h3 className="text-lg font-semibold text-[var(--muted)]">
+            {listing.title}
+          </h3>
+          <p className="line-clamp-2 whitespace-pre-wrap break-words text-sm text-[var(--muted)]">
+            {listing.description}
+          </p>
+          <p className="text-xs text-[var(--muted)]">
+            Удалено: {listing.deletedAt ? formatDate(listing.deletedAt) : "—"} ·
+            хранится 30 дней, восстановление невозможно
+          </p>
+        </article>
+      );
+    }
     const placementActive = Boolean(listing.isPaidPlacement || (
       listing.paidPlacementUntil &&
       new Date(listing.paidPlacementUntil).getTime() >

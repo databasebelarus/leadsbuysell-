@@ -91,6 +91,7 @@ export default async function BlogArticlePage({ params }: ArticlePageProps) {
             categoryId: category.id,
             status: "approved",
             isPaused: false,
+            deletedAt: null,
           },
           include: listingPublicInclude,
           orderBy: listingActivityOrder,

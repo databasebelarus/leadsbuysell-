@@ -18,6 +18,7 @@ export function PaidServiceSettingsAdmin() {
   const [placementPrice, setPlacementPrice] = useState("");
   const [bumpPrice, setBumpPrice] = useState("");
   const [placementSlots, setPlacementSlots] = useState("");
+  const [listingsPerCategoryLimit, setListingsPerCategoryLimit] = useState("");
   const [placementDurationDays, setPlacementDurationDays] = useState("");
   const [usedSlots, setUsedSlots] = useState(0);
   const [walletTopupsEnabled, setWalletTopupsEnabled] = useState(true);
@@ -47,6 +48,7 @@ export function PaidServiceSettingsAdmin() {
           setPlacementPrice(data.placementPrice);
           setBumpPrice(data.bumpPrice);
           setPlacementSlots(data.placementSlots ?? "");
+          setListingsPerCategoryLimit(data.listingsPerCategoryLimit ?? "");
           setPlacementDurationDays(data.placementDurationDays);
           setUsedSlots(typeof data.usedSlots === "number" ? data.usedSlots : 0);
           setWalletTopupsEnabled(data.walletTopupsEnabled !== false);
@@ -78,6 +80,7 @@ export function PaidServiceSettingsAdmin() {
           placementSlots,
           placementDurationDays,
           walletTopupsEnabled,
+          listingsPerCategoryLimit,
         }),
       });
       const data = await response.json();
@@ -192,6 +195,15 @@ export function PaidServiceSettingsAdmin() {
         <span>Мест в рекламном блоке</span>
         <input type="text" inputMode="numeric" value={placementSlots} onChange={(event) => setPlacementSlots(event.target.value)} disabled={loading || saving} placeholder="Например, 6" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
       </label>
+      <label className="field">
+        <span>Объявлений в одной категории от одного пользователя</span>
+        <input type="text" inputMode="numeric" value={listingsPerCategoryLimit} onChange={(event) => setListingsPerCategoryLimit(event.target.value)} disabled={loading || saving} placeholder="Например, 3" className="rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] p-3" />
+      </label>
+      <p className="text-sm text-[var(--muted)]">
+        Пустое поле — без ограничения. Лимит считает все объявления пользователя
+        в категории, кроме удалённых: на модерации, одобренные и отклонённые.
+        Удалённые объявления лимит не занимают.
+      </p>
       <label className="flex items-center gap-3">
         <input
           type="checkbox"
