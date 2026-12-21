@@ -1,0 +1,105 @@
+server {
+    server_tokens off;
+    more_clear_headers Server X-Powered-By;
+    server_name leadsbuysell.ru www.leadsbuysell.ru;
+
+    # Rate limiting (zones live in conf.d/leadsbuysell-ratelimit.conf).
+    limit_req zone=lbs_general burst=60 nodelay;
+    limit_conn lbs_conn 20;
+
+    if ($host = www.leadsbuysell.ru) {
+        return 301 https://leadsbuysell.ru$request_uri;
+    }
+
+    location ^~ /uploads/blog/ {
+        alias /var/www/leadsbuysell/uploads/blog/;
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+        add_header X-Content-Type-Options nosniff always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+        try_files $uri =404;
+    }
+
+    location = /api/admin/blog/upload {
+        client_max_body_size 11m;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_request_buffering on;
+        proxy_read_timeout 60s;
+    }
+
+    # Stricter limit on credential endpoints (brute-force protection).
+    # Regex locations are evaluated before the "location /" prefix below.
+    location ~ ^/api/auth/(login|register|resend-verification|verify-email)$ {
+        limit_req zone=lbs_auth burst=10 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+
+    location ^~ /mcp/ {
+        access_log off;
+        client_max_body_size 64k;
+        proxy_pass http://127.0.0.1:3100;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+
+    listen [::]:443 ssl ipv6only=on; # managed by Certbot
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/leadsbuysell.ru/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/leadsbuysell.ru/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+
+
+}
+server {
+    if ($host = www.leadsbuysell.ru) {
+        return 301 https://leadsbuysell.ru$request_uri;
+    } # managed by Certbot
+
+
+    if ($host = leadsbuysell.ru) {
+        return 301 https://leadsbuysell.ru$request_uri;
+    } # managed by Certbot
+
+
+    listen 80;
+    listen [::]:80;
+    server_name leadsbuysell.ru www.leadsbuysell.ru;
+    return 404; # managed by Certbot
+
+
+
+
+}
