@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { badRequest, requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { lockListing } from "@/lib/paid-service-locking";
-import { hasPlacementTime } from "@/lib/paid-placement";
+import {
+  adminPlacementUpdate,
+  hasPlacementTime,
+  parsePlacementDuration,
+} from "@/lib/paid-placement";
 import { hasFreePlacementSlot, lockPlacementSlots } from "@/lib/paid-placement-slots";
 
 export async function PATCH(
@@ -23,6 +27,20 @@ export async function PATCH(
     return badRequest("Укажите состояние рекламного размещения");
   }
 
+  // Срок задаётся только при добавлении. Пустое значение — бессрочное размещение.
+  let durationDays: number | null = null;
+  if (
+    body.isPaidPlacement &&
+    body.durationDays !== undefined &&
+    body.durationDays !== null
+  ) {
+    const parsed = parsePlacementDuration(String(body.durationDays));
+    if (parsed === undefined) {
+      return badRequest("Срок размещения: целое число дней от 1 до 365");
+    }
+    durationDays = parsed;
+  }
+
   const response = await prisma.$transaction(async (transaction) => {
     await lockListing(transaction, listingId);
     const listing = await transaction.listing.findUnique({ where: { id: listingId } });
@@ -33,7 +51,9 @@ export async function PATCH(
     const pending = await transaction.paidServiceReservation.findUnique({
       where: { listingId_service: { listingId, service: "placement" } },
     });
-    if (pending || hasPlacementTime(listing, new Date())) {
+    // Проверяем только при добавлении: иначе админ не сможет снять размещение,
+    // у которого уже есть срок.
+    if (body.isPaidPlacement && (pending || hasPlacementTime(listing, new Date()))) {
       return NextResponse.json({ error: "Для объявления есть оплаченный срок или незавершённый счёт" }, { status: 409 });
     }
     if (body.isPaidPlacement && !listing.isPaidPlacement) {
@@ -44,7 +64,14 @@ export async function PATCH(
     }
     await transaction.listing.update({
       where: { id: listingId },
-      data: { isPaidPlacement: body.isPaidPlacement, lastRefreshedAt: new Date() },
+      data: body.isPaidPlacement
+        ? adminPlacementUpdate(new Date(), durationDays)
+        : {
+            isPaidPlacement: false,
+            paidPlacementUntil: null,
+            paidPlacementPausedAt: null,
+            lastRefreshedAt: new Date(),
+          },
     });
     return null;
   }, { isolationLevel: "ReadCommitted" });

@@ -13,6 +13,7 @@ export function AdminListingPaidPlacementControl({
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [durationDays, setDurationDays] = useState("");
 
   async function togglePlacement() {
     setError("");
@@ -23,7 +24,10 @@ export function AdminListingPaidPlacementControl({
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ isPaidPlacement: !isPaidPlacement }),
+          body: JSON.stringify({
+            isPaidPlacement: !isPaidPlacement,
+            durationDays: durationDays ? Number(durationDays) : null,
+          }),
         },
       );
       const data = await response.json();
@@ -45,18 +49,36 @@ export function AdminListingPaidPlacementControl({
 
   return (
     <div className="space-y-1">
-      <button
-        type="button"
-        className={`btn btn-sm ${isPaidPlacement ? "btn-secondary" : "btn-primary"}`}
-        onClick={() => void togglePlacement()}
-        disabled={saving}
-      >
-        {saving
-          ? "Сохраняем…"
-          : isPaidPlacement
-            ? "Снять из рекламного блока"
-            : "В рекламный блок"}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        {!isPaidPlacement && (
+          <label className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
+            Срок, дней
+            <input
+              type="number"
+              min={1}
+              max={365}
+              inputMode="numeric"
+              className="min-h-9 w-20 rounded-lg border border-[var(--line)] px-2 text-sm"
+              value={durationDays}
+              onChange={(e) => setDurationDays(e.target.value)}
+              placeholder="бессрочно"
+              aria-label="Срок размещения в рекламном блоке, дней"
+            />
+          </label>
+        )}
+        <button
+          type="button"
+          className={`btn btn-sm ${isPaidPlacement ? "btn-secondary" : "btn-primary"}`}
+          onClick={() => void togglePlacement()}
+          disabled={saving}
+        >
+          {saving
+            ? "Сохраняем…"
+            : isPaidPlacement
+              ? "Снять из рекламного блока"
+              : "В рекламный блок"}
+        </button>
+      </div>
       {error && (
         <p role="alert" className="text-xs text-[var(--danger)]">
           {error}

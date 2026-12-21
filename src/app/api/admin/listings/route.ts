@@ -13,6 +13,7 @@ export async function GET(request: Request) {
     | "rejected"
     | null;
   const isPausedParam = searchParams.get("isPaused");
+  const inPlacementBlock = searchParams.get("inPlacementBlock") === "true";
   const q = searchParams.get("q")?.trim() || undefined;
   const limit = Number(searchParams.get("limit") ?? 50);
   const offset = Number(searchParams.get("offset") ?? 0);
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
     order: "created",
     q,
     status: status ?? undefined,
+    inPlacementBlock,
     isPaused:
       isPausedParam === "true"
         ? true

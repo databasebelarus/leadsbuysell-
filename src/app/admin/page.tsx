@@ -13,6 +13,8 @@ import { TelegramListingControl } from "@/components/TelegramListingControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { fetchSessionUser } from "@/lib/client-session";
 import { formatCountryCode, formatDate, formatDateTime } from "@/lib/format";
+import { PlacementTimerChip } from "@/components/PlacementTimerChip";
+import { isPaidPlacementActive } from "@/lib/paid-placement";
 import { formatServicePrice } from "@/lib/paid-service-pricing";
 import type { Category, Listing, SessionUser } from "@/lib/types";
 
@@ -26,7 +28,7 @@ type Tab =
   | "paid-services"
   | "telegram"
   | "reports";
-type AllListingsFilter = "all" | Listing["status"];
+type AllListingsFilter = "all" | Listing["status"] | "placement";
 type UserSortKey = "created" | "name" | "online" | "lastLogin" | "reports" | "listings";
 type SortDirection = "asc" | "desc";
 type AdminUser = {
@@ -71,6 +73,8 @@ export default function AdminPage() {
   const [approvedListingsTotal, setApprovedListingsTotal] = useState(0);
   const [rejectedListings, setRejectedListings] = useState<Listing[]>([]);
   const [rejectedListingsTotal, setRejectedListingsTotal] = useState(0);
+  const [placementListings, setPlacementListings] = useState<Listing[]>([]);
+  const [placementListingsTotal, setPlacementListingsTotal] = useState(0);
   const [allListingsFilter, setAllListingsFilter] =
     useState<AllListingsFilter>("all");
   const [listingSearch, setListingSearch] = useState("");
@@ -137,7 +141,7 @@ export default function AdminPage() {
     }
     setUser(me);
 
-    const [p, a, approved, rejected, active, c] = await Promise.all([
+    const [p, a, approved, rejected, active, c, placement] = await Promise.all([
       fetch("/api/admin/listings?status=pending&limit=50").then((res) => res.json()),
       fetch("/api/admin/listings?limit=50").then((res) => res.json()),
       fetch("/api/admin/listings?status=approved&limit=50").then((res) =>
@@ -150,6 +154,9 @@ export default function AdminPage() {
         "/api/admin/listings?status=approved&isPaused=false&limit=1",
       ).then((res) => res.json()),
       fetch("/api/categories").then((res) => res.json()),
+      fetch("/api/admin/listings?inPlacementBlock=true&limit=50").then((res) =>
+        res.json(),
+      ),
     ]);
     setPending(p.items ?? []);
     setPendingListingsTotal(p.total ?? 0);
@@ -159,6 +166,8 @@ export default function AdminPage() {
     setApprovedListingsTotal(approved.total ?? 0);
     setRejectedListings(rejected.items ?? []);
     setRejectedListingsTotal(rejected.total ?? 0);
+    setPlacementListings(placement.items ?? []);
+    setPlacementListingsTotal(placement.total ?? 0);
     setActiveListingsTotal(active.total ?? 0);
     setCategories(c.categories ?? []);
     setListingSearchRevision((revision) => revision + 1);
@@ -193,7 +202,8 @@ export default function AdminPage() {
           limit: String(LISTINGS_SEARCH_PAGE_SIZE),
           offset: String(listingSearchPage * LISTINGS_SEARCH_PAGE_SIZE),
         });
-        if (allListingsFilter !== "all") params.set("status", allListingsFilter);
+        if (allListingsFilter === "placement") params.set("inPlacementBlock", "true");
+        else if (allListingsFilter !== "all") params.set("status", allListingsFilter);
         const response = await fetch(`/api/admin/listings?${params}`, {
           signal: controller.signal,
         });
@@ -240,6 +250,7 @@ export default function AdminPage() {
     approved: approvedListings,
     rejected: rejectedListings,
     pending,
+    placement: placementListings,
   };
   const currentSearchResult =
     listingSearchResult?.key === listingSearchKey ? listingSearchResult : null;
@@ -266,6 +277,11 @@ export default function AdminPage() {
       status: "pending",
       label: "На модерации",
       count: pendingListingsTotal,
+    },
+    {
+      status: "placement",
+      label: "В рекламном блоке",
+      count: placementListingsTotal,
     },
   ];
 
@@ -300,14 +316,18 @@ export default function AdminPage() {
     }
   }
 
-  async function setPaidPlacement(id: number, isPaidPlacement: boolean) {
+  async function setPaidPlacement(
+    id: number,
+    isPaidPlacement: boolean,
+    durationDays?: number | null,
+  ) {
     setError("");
     setUpdatingPlacementId(id);
     try {
       const res = await fetch(`/api/admin/listings/${id}/paid-placement`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isPaidPlacement }),
+        body: JSON.stringify({ isPaidPlacement, durationDays }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -603,14 +623,14 @@ export default function AdminPage() {
                     ? "Снять с публикации"
                     : "Отклонить"
                 }
-                isPaidPlacement={listing.isPaidPlacement}
                 isUpdatingPlacement={updatingPlacementId === listing.id}
                 onTogglePaidPlacement={
                   listing.status === "approved"
-                    ? () =>
+                    ? (durationDays) =>
                         void setPaidPlacement(
                           listing.id,
-                          !listing.isPaidPlacement,
+                          !isPaidPlacementActive(listing),
+                          durationDays,
                         )
                     : undefined
                 }
@@ -899,7 +919,6 @@ function AdminListingCard({
   onApprove,
   onReject,
   onDelete,
-  isPaidPlacement,
   isUpdatingPlacement,
   onTogglePaidPlacement,
   onBumped,
@@ -911,13 +930,15 @@ function AdminListingCard({
   onApprove?: () => void;
   onReject?: () => void;
   onDelete: () => void;
-  isPaidPlacement?: boolean;
   isUpdatingPlacement?: boolean;
-  onTogglePaidPlacement?: () => void;
+  onTogglePaidPlacement?: (durationDays?: number | null) => void;
   onBumped?: () => void;
   showTelegramAction?: boolean;
   rejectLabel?: string;
 }) {
+  const [placementDays, setPlacementDays] = useState("");
+  // Размещение со сроком тоже занимает блок, хотя isPaidPlacement = false.
+  const inPlacementBlock = isPaidPlacementActive(listing);
   return (
     <article className="card-surface space-y-3 p-4">
       <div className="flex flex-wrap items-start gap-2">
@@ -929,6 +950,10 @@ function AdminListingCard({
               В рекламном блоке: безвозмездно от администратора
             </span>
           )}
+          <PlacementTimerChip
+            paidPlacementUntil={listing.paidPlacementUntil ?? null}
+            paidPlacementPausedAt={listing.paidPlacementPausedAt ?? null}
+          />
         </div>
         {showStatus && (
           <div className="ml-auto">
@@ -973,18 +998,36 @@ function AdminListingCard({
           </button>
         )}
         {onTogglePaidPlacement && (
-          <button
-            type="button"
-            className={`btn ${isPaidPlacement ? "btn-secondary" : "btn-primary"}`}
-            onClick={onTogglePaidPlacement}
-            disabled={isUpdatingPlacement}
-          >
-            {isUpdatingPlacement
-              ? "Сохраняем…"
-              : isPaidPlacement
-                ? "Снять из рекламного блока"
-                : "В рекламный блок"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!inPlacementBlock && (
+              <label className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
+                Срок, дней
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  inputMode="numeric"
+                  className="min-h-9 w-20 rounded-lg border border-[var(--line)] px-2 text-sm"
+                  value={placementDays}
+                  onChange={(e) => setPlacementDays(e.target.value)}
+                  placeholder="бессрочно"
+                  aria-label="Срок размещения в рекламном блоке, дней"
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              className={`btn ${inPlacementBlock ? "btn-secondary" : "btn-primary"}`}
+              onClick={() => onTogglePaidPlacement(placementDays ? Number(placementDays) : null)}
+              disabled={isUpdatingPlacement}
+            >
+              {isUpdatingPlacement
+                ? "Сохраняем…"
+                : inPlacementBlock
+                  ? "Снять из рекламного блока"
+                  : "В рекламный блок"}
+            </button>
+          </div>
         )}
         {listing.status === "approved" &&
           !listing.isPaused &&

@@ -49,6 +49,31 @@ export function parsePlacementDuration(value: unknown): number | undefined {
   return days <= MAX_PLACEMENT_DURATION_DAYS ? days : undefined;
 }
 
+/**
+ * Размещение, выданное администратором вручную.
+ *
+ * Без срока — бессрочное (isPaidPlacement), висит до снятия админом.
+ * Со сроком — ведёт себя как оплаченное: истекает и показывает таймер,
+ * поэтому флаг isPaidPlacement не ставим, иначе срок никогда не кончится.
+ */
+export function adminPlacementUpdate(
+  now: Date,
+  durationDays: number | null,
+): {
+  isPaidPlacement: boolean;
+  paidPlacementUntil: Date | null;
+  paidPlacementPausedAt: Date | null;
+  lastRefreshedAt: Date;
+} {
+  return {
+    isPaidPlacement: durationDays === null,
+    paidPlacementUntil:
+      durationDays === null ? null : new Date(now.getTime() + durationDays * DAY_MS),
+    paidPlacementPausedAt: null,
+    lastRefreshedAt: now,
+  };
+}
+
 export function formatPlacementDuration(days: number): string {
   const lastTwo = days % 100;
   const last = days % 10;

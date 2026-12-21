@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  adminPlacementUpdate,
   formatPlacementDuration,
   formatPlacementRemaining,
   hasPlacementTime,
+  isPaidPlacementActive,
   newPlacementPeriod,
   parsePlacementDuration,
   transitionPlacementPeriod,
@@ -65,4 +67,32 @@ test("unchanged placement transitions return only placement fields", () => {
     paidPlacementUntil: period.paidPlacementUntil,
     paidPlacementPausedAt: period.paidPlacementPausedAt,
   });
+});
+
+test("admin placement without a duration stays permanent", () => {
+  const now = new Date("2026-01-01T00:00:00Z");
+  const update = adminPlacementUpdate(now, null);
+  assert.equal(update.isPaidPlacement, true);
+  assert.equal(update.paidPlacementUntil, null);
+  assert.equal(update.paidPlacementPausedAt, null);
+  assert.equal(isPaidPlacementActive({ isPaidPlacement: true }), true);
+});
+
+test("admin placement with a duration expires and shows a countdown", () => {
+  const now = new Date("2026-01-01T00:00:00Z");
+  const update = adminPlacementUpdate(now, 5);
+  // Флаг не ставим: иначе срок никогда не истечёт.
+  assert.equal(update.isPaidPlacement, false);
+  assert.equal(update.paidPlacementUntil?.getTime(), now.getTime() + 5 * day);
+  const serialized = {
+    isPaidPlacement: update.isPaidPlacement,
+    paidPlacementUntil: update.paidPlacementUntil!.toISOString(),
+    paidPlacementPausedAt: null,
+  };
+  assert.equal(isPaidPlacementActive(serialized, new Date(now.getTime() + day)), true);
+  assert.equal(isPaidPlacementActive(serialized, new Date(now.getTime() + 6 * day)), false);
+  assert.equal(
+    formatPlacementRemaining(serialized.paidPlacementUntil, null, now.getTime() + day),
+    "4 д. 00:00:00",
+  );
 });

@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./prisma";
 import { locationsOverlap, parseLocations } from "./locations";
 import { notDeletedWhere } from "./deleted-listings";
+import { activePlacementWhere } from "./paid-placement-slots";
 
 export const listingPublicInclude = {
   category: { select: { id: true, name: true, slug: true } },
@@ -87,6 +88,8 @@ type ListFilters = {
   status?: "pending" | "approved" | "rejected";
   isPaused?: boolean;
   isPaidPlacement?: boolean;
+  /** Объявления, занимающие место в рекламном блоке. */
+  inPlacementBlock?: boolean;
   userId?: number;
   limit?: number;
   offset?: number;
@@ -109,6 +112,10 @@ export async function queryListings(filters: ListFilters) {
   if (filters.isPaused !== undefined) where.isPaused = filters.isPaused;
   if (filters.isPaidPlacement !== undefined) {
     where.isPaidPlacement = filters.isPaidPlacement;
+  }
+  if (filters.inPlacementBlock) {
+    // activePlacementWhere uses OR, so it must not overwrite the search OR.
+    where.AND = [activePlacementWhere(new Date())];
   }
   if (filters.type) where.type = filters.type;
   if (filters.categoryId) where.categoryId = filters.categoryId;

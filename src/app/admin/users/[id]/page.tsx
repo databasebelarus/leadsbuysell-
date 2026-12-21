@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AdminListingControls } from "@/components/AdminListingControls";
 import { AdminListingPaidPlacementControl } from "@/components/AdminListingPaidPlacementControl";
+import { PlacementTimerChip } from "@/components/PlacementTimerChip";
 import { ListingBumpControl } from "@/components/ListingBumpControl";
 import { StatusBadge, TypeBadge } from "@/components/StatusBadge";
 import { getSession } from "@/lib/auth";
 import { asLocationList, formatDate } from "@/lib/format";
+import { isPaidPlacementActive } from "@/lib/paid-placement";
 import { formatServicePrice } from "@/lib/paid-service-pricing";
 import { prisma } from "@/lib/prisma";
 
@@ -59,6 +61,8 @@ async function AdminUserDetails({
           status: true,
           isPaused: true,
           isPaidPlacement: true,
+          paidPlacementUntil: true,
+          paidPlacementPausedAt: true,
           bumpedAt: true,
           viewCount: true,
           locations: true,
@@ -124,6 +128,10 @@ async function AdminUserDetails({
                   В рекламном блоке: безвозмездно от администратора
                 </span>
               )}
+              <PlacementTimerChip
+                paidPlacementUntil={listing.paidPlacementUntil?.toISOString() ?? null}
+                paidPlacementPausedAt={listing.paidPlacementPausedAt?.toISOString() ?? null}
+              />
             </div>
             <h3 className="text-lg font-semibold">{listing.title}</h3>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--muted)]">
@@ -156,7 +164,11 @@ async function AdminUserDetails({
               {listing.status === "approved" && (
                 <AdminListingPaidPlacementControl
                   listingId={listing.id}
-                  isPaidPlacement={listing.isPaidPlacement}
+                  isPaidPlacement={isPaidPlacementActive({
+                    isPaidPlacement: listing.isPaidPlacement,
+                    paidPlacementUntil: listing.paidPlacementUntil?.toISOString() ?? null,
+                    paidPlacementPausedAt: listing.paidPlacementPausedAt?.toISOString() ?? null,
+                  })}
                 />
               )}
               {listing.status === "approved" && !listing.isPaused && (
