@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PasswordField } from "@/components/PasswordField";
+import { WalletControl } from "@/components/WalletControl";
 import { SITE_TIME_ZONE } from "@/lib/format";
 
 type Profile = {
@@ -25,6 +26,7 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = useState("");
   const [passwordNotice, setPasswordNotice] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +62,17 @@ export default function ProfilePage() {
       cancelled = true;
     };
   }, [router]);
+
+  async function logout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   async function changePassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -166,10 +179,22 @@ export default function ProfilePage() {
             </dd>
           </div>
         </dl>
-        <Link href="/dashboard" className="btn btn-secondary inline-flex">
-          Перейти в кабинет объявлений
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard" className="btn btn-secondary inline-flex">
+            Перейти в кабинет объявлений
+          </Link>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={loggingOut}
+            onClick={() => void logout()}
+          >
+            {loggingOut ? "Выходим…" : "Выйти"}
+          </button>
+        </div>
       </section>
+
+      <WalletControl refresh={null} />
 
       <form
         onSubmit={changePassword}

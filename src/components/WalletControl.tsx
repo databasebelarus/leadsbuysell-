@@ -80,6 +80,16 @@ export function WalletControl({ refresh }: { refresh: number | null }) {
 
   useEffect(() => { void Promise.resolve().then(load); }, [load, refresh]);
   useEffect(() => {
+    function scrollToWallet() {
+      if (window.location.hash !== "#wallet") return;
+      document.getElementById("wallet")?.scrollIntoView({ block: "start" });
+    }
+    // Секция появляется только после загрузки данных, поэтому скроллим и по hashchange.
+    if (wallet) scrollToWallet();
+    window.addEventListener("hashchange", scrollToWallet);
+    return () => window.removeEventListener("hashchange", scrollToWallet);
+  }, [wallet]);
+  useEffect(() => {
     const updateClock = () => setNow(Date.now());
     const initial = setTimeout(updateClock, 0);
     const interval = setInterval(updateClock, 1000);

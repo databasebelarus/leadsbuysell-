@@ -26,12 +26,22 @@ export default function DashboardPage() {
   const [isListingFormOpen, setIsListingFormOpen] = useState(false);
   const [editing, setEditing] = useState<Listing | null>(null);
   const listingFormRef = useRef<HTMLDivElement>(null);
+  const walletRef = useRef<HTMLDivElement>(null);
   const [similar, setSimilar] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [listingNotice, setListingNotice] = useState("");
   const [paidOffer, setPaidOffer] = useState<PaidServiceOffer | null>(null);
   const [paidOfferError, setPaidOfferError] = useState("");
   const [now, setNow] = useState<number | null>(null);
+  const [isWalletOpen, setIsWalletOpen] = useState(false);
+
+  function openWallet() {
+    setIsWalletOpen(true);
+    // Секция рендерится после переключения состояния — скроллим в следующем кадре.
+    requestAnimationFrame(() => {
+      walletRef.current?.scrollIntoView({ block: "start" });
+    });
+  }
 
   const reload = useCallback(async () => {
     setNow(Date.now());
@@ -286,6 +296,7 @@ export default function DashboardPage() {
             now={now}
             offer={paidOffer}
             onChanged={() => void reload()}
+            onOpenWallet={openWallet}
           />
         )}
         {user?.role === "admin" && (
@@ -336,41 +347,43 @@ export default function DashboardPage() {
         >
           {isListingFormOpen ? "Скрыть форму" : "Подать объявление"}
         </button>
+        <button
+          type="button"
+          className="btn btn-secondary mt-4 ml-2"
+          aria-expanded={isWalletOpen}
+          aria-controls="wallet"
+          onClick={() => setIsWalletOpen((open) => !open)}
+        >
+          {isWalletOpen ? "Скрыть кошелёк" : "Кошелёк"}
+        </button>
       </section>
 
-      <div
-        className={`grid gap-5 ${
-          isListingFormOpen
-            ? "lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start"
-            : ""
-        }`}
-      >
-        {isListingFormOpen && (
-          <div
-            ref={listingFormRef}
-            id="listing-form"
-            className="scroll-mt-24"
-          >
-            <ListingForm
-              key={editing?.id ?? "new"}
-              categories={categories}
-              initial={editing}
-              onSaved={async () => {
-                setListingNotice(
-                  editing
-                    ? "Изменения отправлены на повторную модерацию. После проверки объявление снова появится в каталоге."
-                    : "Объявление отправлено на модерацию. После проверки оно появится в каталоге объявлений.",
-                );
-                setEditing(null);
-                setIsListingFormOpen(false);
-                setSelectedListingStatus("pending");
-                await reload();
-              }}
-            />
-          </div>
-        )}
-        <WalletControl refresh={now} />
-      </div>
+      {isWalletOpen && (
+        <div ref={walletRef} className="scroll-mt-24">
+          <WalletControl refresh={null} />
+        </div>
+      )}
+
+      {isListingFormOpen && (
+        <div ref={listingFormRef} id="listing-form" className="scroll-mt-24">
+          <ListingForm
+            key={editing?.id ?? "new"}
+            categories={categories}
+            initial={editing}
+            onSaved={async () => {
+              setListingNotice(
+                editing
+                  ? "Изменения отправлены на повторную модерацию. После проверки объявление снова появится в каталоге."
+                  : "Объявление отправлено на модерацию. После проверки оно появится в каталоге объявлений.",
+              );
+              setEditing(null);
+              setIsListingFormOpen(false);
+              setSelectedListingStatus("pending");
+              await reload();
+            }}
+          />
+        </div>
+      )}
 
       {listingNotice && (
         <p

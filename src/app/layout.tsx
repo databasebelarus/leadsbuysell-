@@ -65,6 +65,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="ru"
       className={`${manrope.variable} ${display.variable} h-full antialiased`}
+      // Расширения браузера (кошельки, переводчики) дописывают свои атрибуты
+      // в <html> до гидратации. Это не расхождение нашего рендера.
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
         <Suspense fallback={<HeaderFallback />}>

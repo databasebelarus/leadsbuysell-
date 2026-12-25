@@ -36,6 +36,10 @@
   --paid-ad-border-hover: #9a3412;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
+  --notice-ok-bg: #15803d;
+  --notice-ok-fg: #ffffff;
+  --notice-danger-bg: #b91c1c;
+  --notice-danger-fg: #ffffff;
   --shadow: 0 10px 30px rgba(37, 40, 45, 0.07);
 }
 
@@ -75,6 +79,10 @@
   --paid-ad-border-hover: #fde68a;
   --danger: #fca5a5;
   --danger-soft: #451b1b;
+  --notice-ok-bg: #166534;
+  --notice-ok-fg: #dcfce7;
+  --notice-danger-bg: #7f1d1d;
+  --notice-danger-fg: #fee2e2;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
@@ -423,6 +431,77 @@ textarea {
 .badge-rejected {
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+/* Значки решений модерации в шапке: контрастны в обеих темах. */
+.notice-badge {
+  margin-left: 0.5rem;
+  display: inline-flex;
+  min-width: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.notice-badge--approved {
+  background: var(--notice-ok-bg);
+  color: var(--notice-ok-fg);
+}
+
+.notice-badge--rejected {
+  background: var(--notice-danger-bg);
+  color: var(--notice-danger-fg);
+}
+
+/* Компактный бейдж на колокольчике внутри ссылки навигации. */
+.notice-badge--compact {
+  min-width: 0.875rem;
+  padding: 0 0.1875rem;
+  font-size: 0.5625rem;
+  line-height: 0.875rem;
+}
+
+/* Выпадающее меню колокольчика. На узких экранах прижимаем к краям
+   окна, иначе оно уходит за левую границу. */
+.notice-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 50;
+  margin-top: 0.5rem;
+  display: block;
+  width: 24rem;
+  max-width: calc(100vw - 2rem);
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .notice-menu {
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    top: auto;
+    width: auto;
+    max-width: none;
+  }
+}
+
+.profile-menu {
+  width: 12rem;
+  margin-top: 0;
+}
+
+/* Мост над зазором: курсор не покидает меню при переходе от ссылки. */
+.profile-menu::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -0.5rem;
+  height: 0.5rem;
 }
 
 .card-surface {

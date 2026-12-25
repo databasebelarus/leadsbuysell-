@@ -23,6 +23,7 @@ const baseProps = {
   now,
   offer,
   onChanged: () => {},
+  onOpenWallet: () => {},
 };
 
 test("purchase button displays configured duration", () => {
@@ -46,4 +47,10 @@ test("manual admin placement does not show a fictitious countdown", () => {
   const html = renderToStaticMarkup(<PaidServiceControl {...baseProps} placementActive isAdminPlacement />);
   assert.match(html, /Размещено администратором безвозмездно/);
   assert.doesNotMatch(html, /0 д\. 00:00:00/);
+});
+
+test("wallet top-up link opens the wallet in place instead of navigating away", () => {
+  const html = renderToStaticMarkup(<PaidServiceControl {...baseProps} />);
+  assert.match(html, /<button[^>]*>Пополнить кошелёк<\/button>/);
+  assert.doesNotMatch(html, /href="\/profile#wallet"/);
 });

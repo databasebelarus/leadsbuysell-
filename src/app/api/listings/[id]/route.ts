@@ -175,6 +175,7 @@ export async function PUT(
         status: "pending",
         isPaused: false,
         rejectionReason: null,
+        moderatedAt: null,
         ...transitionPlacementPeriod(existing, false, now),
       },
       include: listingPublicInclude,

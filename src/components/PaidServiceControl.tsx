@@ -33,6 +33,7 @@ export function PaidServiceControl({
   now,
   offer,
   onChanged,
+  onOpenWallet,
 }: {
   listingId: number;
   active: boolean;
@@ -43,6 +44,7 @@ export function PaidServiceControl({
   now: number | null;
   offer: PaidServiceOffer;
   onChanged: () => void;
+  onOpenWallet: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -87,7 +89,7 @@ export function PaidServiceControl({
     : null;
   return (
     <div className="space-y-2 border-t border-[var(--line)] pt-3">
-      {offer.enabled && <p className="text-xs text-[var(--muted)]">Оплата с кошелька в USD. <a href="#wallet" className="underline">Пополнить кошелёк</a></p>}
+      {offer.enabled && <p className="text-xs text-[var(--muted)]">Оплата с кошелька в USD. <button type="button" className="underline" onClick={onOpenWallet}>Пополнить кошелёк</button></p>}
       {offer.enabled && offer.currency !== "USD" && <p className="text-sm">Платные услуги временно недоступны: цены должны быть установлены в USD.</p>}
       {placementActive && (isAdminPlacement ? (
         <span className="chip badge-approved">

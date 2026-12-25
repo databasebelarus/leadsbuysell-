@@ -161,9 +161,17 @@ export function ListingForm({ categories, initial, onSaved }: Props) {
 
   return (
     <form onSubmit={submit} noValidate className="card-surface space-y-4 p-4">
-      <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">
-        {initial ? "Редактировать объявление" : "Новое объявление"}
-      </h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 className="font-[family-name:var(--font-fraunces)] text-2xl">
+          {initial ? "Редактировать объявление" : "Новое объявление"}
+        </h2>
+        <p className="max-w-md text-xs leading-relaxed text-[var(--muted)]">
+          На площадке запрещена публикация лидов, связанных с военными
+          структурами, данных, полученных незаконным путём (утечки,
+          несанкционированный сбор), а также любой информации о закрытых
+          организациях и силовых ведомствах.
+        </p>
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <button

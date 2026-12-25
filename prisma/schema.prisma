@@ -78,6 +78,7 @@ model User {
   lastLoginIp             String?                  @map("last_login_ip") @db.VarChar(45)
   lastLoginCountry        String?                  @map("last_login_country") @db.Char(2)
   lastActiveAt            DateTime?                @map("last_active_at") @db.DateTime(3)
+  moderationSeenAt        DateTime?                @map("moderation_seen_at") @db.DateTime(3)
   listings                Listing[]
   emailVerificationTokens EmailVerificationToken[]
   wallet                  Wallet?
@@ -269,6 +270,7 @@ model Listing {
   paidPlacementPausedAt DateTime?  @map("paid_placement_paused_at") @db.DateTime(3)
   viewCount       Int              @default(0) @map("view_count")
   rejectionReason String?          @map("rejection_reason") @db.VarChar(255)
+  moderatedAt     DateTime?        @map("moderated_at") @db.DateTime(3)
   bumpedAt        DateTime?        @map("bumped_at") @db.DateTime(3)
   sortAt          DateTime         @default(now()) @map("sort_at") @db.DateTime(3)
   lastRefreshedAt DateTime         @default(now()) @map("last_refreshed_at") @db.DateTime(3)
@@ -284,6 +286,7 @@ model Listing {
 
   @@index([status, createdAt, id])
   @@index([status, isPaidPlacement, createdAt])
+  @@index([userId, moderatedAt], map: "listings_user_id_moderated_at_idx")
   @@index([status, isPaused, bumpedAt, createdAt], map: "listings_status_paused_bumped_at_created_at_idx")
   @@index([status, isPaused, sortAt, id], map: "listings_status_paused_sort_at_id_idx")
   @@index([lastRefreshedAt], map: "listings_last_refreshed_at_idx")
