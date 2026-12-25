@@ -48,6 +48,17 @@ export async function GET() {
     }),
     countActivePlacements(new Date()),
   ]);
+
+  // Имена пользователей для карточек заказов и пополнений.
+  const userIds = [...new Set([...orders, ...topups].map((item) => item.userId))];
+  const users = userIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const userNames = new Map(users.map((user) => [user.id, user.name]));
+
   return NextResponse.json({
     currency: settings?.currency ?? "USD",
     placementPrice: settings?.placementPriceMinor == null ? "" : formatServicePrice(settings.placementPriceMinor),
@@ -61,8 +72,8 @@ export async function GET() {
     listingLifetimeDays: String(settings?.listingLifetimeDays ?? DEFAULT_LISTING_LIFETIME_DAYS),
     walletTopupsEnabled: settings?.walletTopupsEnabled ?? true,
     usedSlots,
-    orders,
-    topups,
+    orders: orders.map((order) => ({ ...order, userName: userNames.get(order.userId) ?? null })),
+    topups: topups.map((topup) => ({ ...topup, userName: userNames.get(topup.userId) ?? null })),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
 

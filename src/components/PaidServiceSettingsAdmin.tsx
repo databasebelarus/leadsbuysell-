@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { formatServicePrice, type PaidServiceCurrency } from "@/lib/paid-service-pricing";
 
 type AdminOrder = {
   id: string;
   userId: number;
+  userName: string | null;
   listingId: number;
   service: "placement" | "bump";
   status: "creating" | "pending" | "paid" | "review";
@@ -36,7 +38,7 @@ export function PaidServiceSettingsAdmin() {
   const [message, setMessage] = useState("");
   const [topupMessage, setTopupMessage] = useState("");
   const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [topups, setTopups] = useState<{ id: string; userId: number; status: string; amountMinor: number }[]>([]);
+  const [topups, setTopups] = useState<{ id: string; userId: number; userName: string | null; status: string; amountMinor: number }[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -239,7 +241,12 @@ export function PaidServiceSettingsAdmin() {
               {orders.map((order) => (
                 <div key={order.id} className="rounded-xl border border-[var(--line)] p-3 text-sm">
                   <p>{order.service === "placement" ? "Размещение" : "UP"} · {formatServicePrice(order.amountMinor)} {order.currency}</p>
-                  <p>Пользователь #{order.userId}, объявление #{order.listingId}</p>
+                  <p>
+                    <Link href={`/admin/users/${order.userId}`} className="text-[var(--brand)] underline">
+                      {order.userName ?? `Пользователь #${order.userId}`}
+                    </Link>
+                    , объявление #{order.listingId}
+                  </p>
                   <p>Заказ: {order.id}</p>
                   <p>{order.status === "review" ? "Требует проверки" : order.status === "creating" ? "Счёт создаётся" : order.status === "paid" ? "Оплачен, ожидает публикации" : "Ожидает оплаты"}</p>
                 </div>
@@ -252,7 +259,7 @@ export function PaidServiceSettingsAdmin() {
               {topups.length === 0 && <p className="text-sm">Нет незавершённых пополнений.</p>}
               {topups.map((topup) => (
                 <div key={topup.id} className="rounded-xl border border-[var(--line)] p-3 text-sm">
-                  <p>{formatServicePrice(topup.amountMinor)} USD · пользователь #{topup.userId}</p>
+                  <p>{formatServicePrice(topup.amountMinor)} USD · <Link href={`/admin/users/${topup.userId}`} className="text-[var(--brand)] underline">{topup.userName ?? `пользователь #${topup.userId}`}</Link></p>
                   <p>Счёт: {topup.id}</p>
                   <p>{topup.status === "review" ? "Требует проверки" : topup.status === "creating" ? "Счёт создаётся" : "Ожидает оплаты"}</p>
                   {topup.status === "review" && <>
