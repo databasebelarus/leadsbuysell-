@@ -613,14 +613,6 @@ export function Header() {
                   >
                     Кошелёк
                   </Link>
-                  <Link
-                    href="/dashboard"
-                    role="menuitem"
-                    className="block rounded-lg px-3 py-2 text-sm font-semibold hover:bg-[var(--hover-bg)]"
-                    onClick={() => setProfileMenuOpen(false)}
-                  >
-                    Кабинет объявлений
-                  </Link>
                   <button
                     type="button"
                     role="menuitem"
